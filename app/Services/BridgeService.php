@@ -12,7 +12,7 @@ class BridgeService
     public function __construct()
     {
         $this->apiKey = config('services.bridge.key');
-        $this->baseUrl = config('services.bridge.url');
+        $this->baseUrl = config('services.bridge.base_url');
     }
 
     protected function headers()
@@ -26,7 +26,7 @@ class BridgeService
     public function createCustomer(array $data)
     {
         return Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/customers", $data)
+            ->post("{$this->baseUrl}/kyc_links", $data)
             ->throw()
             ->json();
     }
