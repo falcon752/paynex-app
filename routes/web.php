@@ -14,6 +14,10 @@ use App\Http\Controllers\AuthController as PublicAuthController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\admin\QrCodeController;
 use App\Http\Controllers\admin\ProfileController;
+use App\Http\Controllers\WalletController;
+use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\admin\AdminWalletController;
+use App\Http\Controllers\admin\AdminTransactionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -48,6 +52,20 @@ Route::post('/settings', [PublicAuthController::class, 'updateSettings'])->name(
 Route::get('/kyc', [App\Http\Controllers\KycController::class, 'index'])->name('kyc')->middleware('auth');
 Route::post('/kyc', [App\Http\Controllers\KycController::class, 'store'])->name('kyc.store')->middleware('auth');
 Route::get('/kyc/{id}/download/{type}', [App\Http\Controllers\KycController::class, 'downloadDocument'])->name('kyc.download')->middleware('auth');
+
+// Public/User Wallet & Transaction Routes
+Route::middleware('auth')->group(function () {
+    // Wallets
+    Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
+    Route::get('/wallet/{id}', [WalletController::class, 'show'])->name('wallet.show');
+
+    // Transactions
+    Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
+    Route::get('/transactions/{id}', [TransactionController::class, 'show'])->name('transactions.show');
+    Route::post('/transactions/deposit', [TransactionController::class, 'deposit'])->name('transactions.deposit');
+    Route::post('/transactions/withdraw', [TransactionController::class, 'withdraw'])->name('transactions.withdraw');
+});
+
 // Admin Routes
 Route::prefix('admin')->group(function () {
     Route::get('/', [AuthController::class , 'login'])->name('admin-login');
@@ -83,6 +101,17 @@ Route::prefix('admin')->group(function () {
             Route::get('/{id}/download/{type}', [KycManagementController::class, 'downloadDocument'])->name('download');
             Route::post('/bulk-action', [KycManagementController::class, 'bulkAction'])->name('bulk-action');
         });
+
+        // Admin Wallet & Transaction Routes
+        // // Wallets
+        // Route::get('/wallets', [AdminWalletController::class, 'index'])->name('admin.wallets.index');
+        // Route::get('/wallets/{id}', [AdminWalletController::class, 'show'])->name('admin.wallets.show');
+
+        // // Transactions
+        // Route::get('/transactions', [AdminTransactionController::class, 'index'])->name('admin.transactions.index');
+        // Route::get('/transactions/{id}', [AdminTransactionController::class, 'show'])->name('admin.transactions.show');
+        // Route::post('/transactions/{id}/approve', [AdminTransactionController::class, 'approve'])->name('admin.transactions.approve');
+        // Route::post('/transactions/{id}/reject', [AdminTransactionController::class, 'reject'])->name('admin.transactions.reject');
     });
  
 });

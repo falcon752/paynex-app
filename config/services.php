@@ -31,4 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+        'bridge' => [
+        'base_url' => env('BRIDGE_API_BASE_URL'),
+        'key' => env('BRIDGE_API_KEY'),
+    ],
+
+
 ];
