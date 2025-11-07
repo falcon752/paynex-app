@@ -1,0 +1,157 @@
+
+# INBOUND 
+
+use App\Models\User;
+use App\Models\PlatformWallet;
+use App\Models\Transaction;
+use App\Services\TransactionFee;
+use Illuminate\Support\Str;
+
+$user = User::find(9);
+$wallet = $user->wallet;
+
+$amount = 200; // say $200 coming in
+$fee = TransactionFee::inboundFee($amount);
+$platformWallet = PlatformWallet::first();
+
+// create transaction record
+$transaction = Transaction::create([
+    'wallet_id' => $wallet->id,
+    'reference' => Str::uuid(),
+    'type' => 'deposit',
+    'amount' => $amount,
+    'fee' => $fee,
+    'currency' => 'USD',
+    'status' => 'completed',
+    'metadata' => ['note' => 'Inbound external transfer'],
+]);
+
+// update balances
+$wallet->increment('balance', $amount - $fee);
+$platformWallet->credit($fee);
+
+$transaction->toArray();
+
+
+
+# INTERNAL TRANSFER
+
+use App\Models\User;
+use App\Models\Wallet;
+use App\Models\Transaction;
+use App\Services\TransactionFee;
+use Illuminate\Support\Str;
+
+try {
+    // Load users and wallets
+    $fromUser = User::find(9);
+    $toUser   = User::find(10);
+
+    $fromWallet = $fromUser->wallet;
+    $toWallet   = $toUser->wallet;
+
+    // Set transfer amount
+    $amount = 400; // USD
+
+    // Check balance
+    if ($fromWallet->balance < $amount) {
+        throw new Exception('Insufficient balance for transfer');
+    }
+
+    // Calculate fee
+    $fee = TransactionFee::internalTransferFee($amount);
+    $netAmount = $amount - $fee;
+
+    // Update wallet balances
+    $fromWallet->decrement('balance', $amount);
+    $toWallet->increment('balance', $netAmount);
+
+    // Create transaction record
+    $transaction = Transaction::create([
+        'wallet_id' => $fromWallet->id,
+        'reference' => Str::uuid(),
+        'type' => 'transfer',
+        'amount' => $amount,
+        'fee' => $fee,
+        'currency' => 'USD',
+        'status' => 'completed',
+        'from_address' => $fromWallet->wallet_address,
+        'to_address' => $toWallet->wallet_address,
+        'metadata' => ['note' => 'Internal transfer from User 9 to User 3'],
+    ]);
+
+    // Output results
+    $fromBalance = $fromWallet->fresh()->balance;
+    $toBalance   = $toWallet->fresh()->balance;
+
+    echo "Transfer completed!\n";
+    echo "Transaction ID: {$transaction->id}\n";
+    echo "From User 9 balance: {$fromBalance}\n";
+    echo "To User 10 balance: {$toBalance}\n";
+
+} catch (\Exception $e) {
+    echo "Error: " . $e->getMessage();
+}
+
+
+
+# OUTBOUND TRANSFER
+
+use App\Models\User;
+use App\Models\Wallet;
+use App\Models\Transaction;
+use App\Models\PlatformWallet;
+use App\Services\TransactionFee;
+use Illuminate\Support\Str;
+
+try {
+    // Load user and their wallet
+    $user = User::find(10);
+    $wallet = $user->wallet;
+
+    // Amount to send
+    $amount = 200; // USD
+    $toAddress = 'EXTERNAL_WALLET_ABC123'; // external destination
+
+    // Check balance
+    if ($wallet->balance < $amount) {
+        throw new Exception('Insufficient balance for withdrawal');
+    }
+
+    // Calculate outbound fee
+    $fee = TransactionFee::outboundFee($amount);
+
+    // Platform wallet (for fees)
+    $platformWallet = PlatformWallet::first();
+
+    // Deduct amount from user wallet
+    $wallet->decrement('balance', $amount);
+
+    // Credit fee to platform wallet
+    $platformWallet->credit($fee);
+
+    // Create transaction record
+    $transaction = Transaction::create([
+        'wallet_id' => $wallet->id,
+        'reference' => Str::uuid(),
+        'type' => 'withdrawal',
+        'amount' => $amount,
+        'fee' => $fee,
+        'currency' => 'USD',
+        'status' => 'pending', // assume external processing
+        'to_address' => $toAddress,
+        'metadata' => ['note' => 'Simulated external withdrawal'],
+    ]);
+
+    // Output result
+    $walletBalance = $wallet->fresh()->balance;
+    $platformBalance = $platformWallet->fresh()->balance;
+
+    echo "Withdrawal simulated!\n";
+    echo "Transaction ID: {$transaction->id}\n";
+    echo "User 10 wallet balance: {$walletBalance}\n";
+    echo "Platform wallet balance: {$platformBalance}\n";
+
+} catch (\Exception $e) {
+    echo "Error: " . $e->getMessage();
+}

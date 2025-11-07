@@ -5,7 +5,7 @@ namespace App\Observers;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\BridgeService;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 
 class UserObserver
 {
@@ -15,31 +15,35 @@ class UserObserver
 
         // Step 1: Create Bridge customer
         $bridgeResponse = $bridge->createCustomer([
-            'name' => $user->name,
+            'full_name' => $user->name,
             'email' => $user->email,
+            'type' => 'individual',
         ]);
 
-        if (!empty($bridgeResponse['id'])) {
-            $user->update(['bridge_customer_id' => $bridgeResponse['id']]);
+        $bridgeCustomerId = $bridgeResponse['customer_id'] ?? $bridgeResponse['id'] ?? null;
 
-            // Step 2: Automatically create wallet for this user
-            $walletResponse = $bridge->createWallet($bridgeResponse['id'], 'solana');
+        if ($bridgeCustomerId) {
+            // Step 2: Save Bridge customer ID
+            $user->bridge_customer_id = $bridgeCustomerId;
+            $user->saveQuietly();
 
-            // Step 3: Store wallet locally
-            if (!empty($walletResponse['wallet_address'])) {
+            // Step 3: Create wallet for that Bridge customer
+            $walletResponse = $bridge->createWallet($bridgeCustomerId, 'solana');
+
+            // Only create wallet if Bridge returned a valid address
+            if (!empty($walletResponse) && !empty($walletResponse['address'])) {
                 Wallet::create([
                     'user_id' => $user->id,
-                    'wallet_address' => $walletResponse['wallet_address'],
+                    'wallet_address' => $walletResponse['address'],
                     'currency' => 'USD',
                     'balance' => 0,
+                    'is_active' => true,
                 ]);
             } else {
-                // fallback: create local-only wallet if Bridge fails
-                Wallet::create([
+                Log::error('Bridge wallet creation failed', [
                     'user_id' => $user->id,
-                    'wallet_address' => 'WALLET_' . strtoupper(Str::random(10)),
-                    'currency' => 'USD',
-                    'balance' => 0,
+                    'bridge_customer_id' => $bridgeCustomerId,
+                    'response' => $walletResponse,
                 ]);
             }
         }

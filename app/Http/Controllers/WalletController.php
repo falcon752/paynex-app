@@ -16,26 +16,26 @@ class WalletController extends Controller
         $this->bridge = $bridge;
     }
 
-    public function createWallet(User $user)
-    {
-        // Create customer in Bridge
-        $customer = $this->bridge->createCustomer([
-            'full_name' => $user->name,
-            'email' => $user->email,
-            'type' => 'individual',
-        ]);
+    // public function createWallet(User $user)
+    // {
+    //     // Create customer in Bridge
+    //     $customer = $this->bridge->createCustomer([
+    //         'full_name' => $user->name,
+    //         'email' => $user->email,
+    //         'type' => 'individual',
+    //     ]);
 
-        // Create wallet in Bridge
-        $walletData = $this->bridge->createWallet($customer['id']);
+    //     // Create wallet in Bridge
+    //     $walletData = $this->bridge->createWallet($customer['id']);
 
-        // Save in local DB
-        $wallet = Wallet::create([
-            'user_id' => $user->id,
-            'wallet_address' => $walletData['address'],
-            'currency' => 'USD',
-            'balance' => 0,
-        ]);
+    //     // Save in local DB
+    //     $wallet = Wallet::create([
+    //         'user_id' => $user->id,
+    //         'wallet_address' => $walletData['address'],
+    //         'currency' => 'USD',
+    //         'balance' => 0,
+    //     ]);
 
-        return response()->json($wallet);
-    }
+    //     return response()->json($wallet);
+    // }
 }
