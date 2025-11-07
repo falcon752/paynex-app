@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class BridgeService
 {
@@ -15,13 +16,14 @@ class BridgeService
         $this->baseUrl = config('services.bridge.base_url');
     }
 
-    protected function headers()
-    {
-        return [
-            'Content-Type' => 'application/json',
-            'Api-Key' => $this->apiKey,
-        ];
-    }
+protected function headers()
+{
+    return [
+        'Content-Type' => 'application/json',
+        'Api-Key' => $this->apiKey,
+        'Idempotency-Key' => (string) Str::uuid(),
+    ];
+}
 
     public function createCustomer(array $data)
     {
