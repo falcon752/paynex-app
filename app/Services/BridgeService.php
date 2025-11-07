@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 
 class BridgeService
 {
@@ -16,50 +17,82 @@ class BridgeService
         $this->baseUrl = config('services.bridge.base_url');
     }
 
-protected function headers()
-{
-    return [
-        'Content-Type' => 'application/json',
-        'Api-Key' => $this->apiKey,
-        'Idempotency-Key' => (string) Str::uuid(),
-    ];
-}
+    protected function headers()
+    {
+        return [
+            'Content-Type' => 'application/json',
+            'Api-Key' => $this->apiKey,
+            'Idempotency-Key' => (string) Str::uuid(),
+        ];
+    }
 
     public function createCustomer(array $data)
     {
-        return Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/kyc_links", $data)
-            ->throw()
-            ->json();
+        $response = Http::withHeaders($this->headers())
+            ->post("{$this->baseUrl}/kyc_links", $data);
+
+        if ($response->successful()) {
+            return $response->json();
+        }
+
+        Log::error('Bridge createCustomer failed', [
+            'response' => $response->body(),
+        ]);
+
+        return null;
     }
 
     public function createWallet(string $customerId, string $chain = 'solana')
     {
-        return Http::withHeaders($this->headers())
+        $response = Http::withHeaders($this->headers())
             ->post("{$this->baseUrl}/customers/{$customerId}/wallets", [
                 'chain' => $chain
-            ])
-            ->throw()
-            ->json();
+            ]);
+
+        if ($response->successful()) {
+            return $response->json();
+        }
+
+        Log::error('Bridge createWallet failed', [
+            'response' => $response->body(),
+        ]);
+
+        return null;
     }
 
     public function createVirtualAccount(string $customerId, array $source, array $destination, $developerFeePercent = 0)
     {
-        return Http::withHeaders($this->headers())
+        $response = Http::withHeaders($this->headers())
             ->post("{$this->baseUrl}/customers/{$customerId}/virtual_accounts", [
                 'source' => $source,
                 'destination' => $destination,
                 'developer_fee_percent' => $developerFeePercent
-            ])
-            ->throw()
-            ->json();
+            ]);
+
+        if ($response->successful()) {
+            return $response->json();
+        }
+
+        Log::error('Bridge createVirtualAccount failed', [
+            'response' => $response->body(),
+        ]);
+
+        return null;
     }
 
     public function makeTransfer(array $payload)
     {
-        return Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/transfers", $payload)
-            ->throw()
-            ->json();
+        $response = Http::withHeaders($this->headers())
+            ->post("{$this->baseUrl}/transfers", $payload);
+
+        if ($response->successful()) {
+            return $response->json();
+        }
+
+        Log::error('Bridge makeTransfer failed', [
+            'response' => $response->body(),
+        ]);
+
+        return null;
     }
 }

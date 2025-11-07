@@ -11,11 +11,6 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'first_name',
         'last_name',
@@ -26,27 +21,21 @@ class User extends Authenticatable
         'status',
         'admin_notes',
         'updated_by',
+        'bridge_customer_id',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
+
+    // Auto-load wallet when fetching user
+    protected $with = ['wallet'];
 
     /**
      * Get the user's full name
@@ -54,6 +43,14 @@ class User extends Authenticatable
     public function getFullNameAttribute()
     {
         return $this->first_name . ' ' . $this->last_name;
+    }
+
+    /**
+     * Get the wallet tied to the user
+     */
+    public function wallet()
+    {
+        return $this->hasOne(Wallet::class);
     }
 
     /**
@@ -70,5 +67,22 @@ class User extends Authenticatable
     public function updatedBy()
     {
         return $this->belongsTo(Admin::class, 'updated_by');
+    }
+
+    /**
+     * Automatically create a wallet when user is created
+     */
+    protected static function booted()
+    {
+        static::created(function ($user) {
+            if (!$user->wallet) {
+                $user->wallet()->create([
+                    'wallet_address' => 'WALLET'.strtoupper(uniqid()),
+                    'currency' => 'USD',
+                    'balance' => 0,
+                    'is_active' => true,
+                ]);
+            }
+        });
     }
 }
