@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\KycVerification;
 use App\Models\Admin;
+use App\Models\PlatformWallet;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -57,6 +58,9 @@ class DashboardController extends Controller
             ->orderBy('month')
             ->get();
 
+        // Fetch the Platform Wallet (assuming only one main wallet)
+        $platformWallet = PlatformWallet::first(); // <-- ADD THIS
+
         $dashboardData = [
             'totalUsers' => $totalUsers,
             'newUsersThisMonth' => $newUsersThisMonth,
@@ -69,9 +73,9 @@ class DashboardController extends Controller
             'kycStats' => $kycStats,
         ];
 
-        return view('admin.dashboard', compact('dashboardData'));
+        // Pass the platform wallet to the view
+        return view('admin.dashboard', compact('dashboardData', 'platformWallet')); // <-- UPDATED
     }
-
     public function exhibitorDashboard()
     {
         // Get the authenticated exhibitor with country relationship
