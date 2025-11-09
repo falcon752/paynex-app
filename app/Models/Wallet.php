@@ -17,17 +17,11 @@ class Wallet extends Model
         'is_active',
     ];
 
-    /**
-     * Wallet belongs to a user
-     */
     public function user()
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Wallet transactions
-     */
     public function transactions()
     {
         return $this->hasMany(Transaction::class);

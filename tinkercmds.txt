@@ -155,3 +155,70 @@ try {
 } catch (\Exception $e) {
     echo "Error: " . $e->getMessage();
 }
+
+
+
+
+
+
+# OUTBOUND AS USDC
+
+
+use App\Models\User;
+use App\Models\Wallet;
+use App\Models\Transaction;
+use App\Models\PlatformWallet;
+use App\Services\TransactionFee;
+use Illuminate\Support\Str;
+
+try {
+    // Load user3 and their wallet
+    $user = User::find(4);
+    $wallet = $user->wallet;
+
+    // Amount to send in USDC
+    $amount = 150; // USDC
+    $toAddress = 'EXTERNAL_USDC_WALLET_123'; // external USDC destination
+
+    // Check balance
+    if ($wallet->balance < $amount) {
+        throw new Exception('Insufficient balance for withdrawal');
+    }
+
+    // Calculate outbound fee
+    $fee = TransactionFee::outboundFee($amount);
+
+    // Platform wallet (for fees)
+    $platformWallet = PlatformWallet::first();
+
+    // Deduct amount from user wallet
+    $wallet->decrement('balance', $amount);
+
+    // Credit fee to platform wallet
+    $platformWallet->credit($fee);
+
+    // Create transaction record
+    $transaction = Transaction::create([
+        'wallet_id' => $wallet->id,
+        'reference' => (string) Str::uuid(),
+        'type' => 'withdrawal',
+        'amount' => $amount,
+        'fee' => $fee,
+        'currency' => 'USDC',
+        'status' => 'pending', // simulate external processing
+        'to_address' => $toAddress,
+        'metadata' => ['note' => 'Simulated external USDC withdrawal'],
+    ]);
+
+    // Output balances
+    $walletBalance = $wallet->fresh()->balance;
+    $platformBalance = $platformWallet->fresh()->balance;
+
+    echo "USDC Withdrawal simulated!\n";
+    echo "Transaction ID: {$transaction->id}\n";
+    echo "User 3 wallet balance: {$walletBalance}\n";
+    echo "Platform wallet balance: {$platformBalance}\n";
+
+} catch (\Exception $e) {
+    echo "Error: " . $e->getMessage();
+}

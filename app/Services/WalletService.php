@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class WalletService
 {
-    public function transferFunds(Wallet $fromWallet, Wallet $toWallet, float $amount): Transaction
+    public function transferFunds(Wallet $fromWallet, Wallet $toWallet, float $amount, $currency = null): Transaction
     {
         if ($fromWallet->balance < $amount) {
             throw new \Exception('Insufficient balance');
@@ -26,10 +26,10 @@ class WalletService
             'type' => 'transfer',
             'amount' => $amount,
             'fee' => $fee,
-            'currency' => $fromWallet->currency,
+            'currency' => $currency ?? $fromWallet->currency,
             'status' => 'completed',
             'to_address' => $toWallet->wallet_address,
-            'metadata' => ['note' => 'Internal Paynex wallet transfer'],
+            'metadata' => ['note' => 'Internal wallet transfer'],
         ]);
 
         return $transaction;
