@@ -86,28 +86,36 @@ class KycManagementController extends Controller
                 $user->updateQuietly(['bridge_customer_id' => $bridgeCustomerId]);
             }
 
-            // Ensure Bridge wallet exists
-            if (!$user->wallet->wallet_address || str_contains($user->wallet->wallet_address, 'placeholder')) {
-                $walletResponse = $bridge->createWallet($user->bridge_customer_id, 'solana');
+            // Ensure Bridge wallets exist for USD and USDC
+            $currencies = ['USD', 'USDC'];
+            foreach ($currencies as $currency) {
+                $existingWallet = $user->wallets()->where('currency', $currency)->first();
 
-                if (!empty($walletResponse['address'])) {
-                    $user->wallet->update([
-                        'wallet_address' => $walletResponse['address'],
-                        'is_active' => true,
-                    ]);
-                } else {
-                    throw new \Exception('Failed to create Bridge wallet.');
+                if (!$existingWallet) {
+                    $walletResponse = $bridge->createWallet($user->bridge_customer_id, 'solana');
+
+                    if (!empty($walletResponse['address'])) {
+                        Wallet::create([
+                            'user_id' => $user->id,
+                            'wallet_address' => $walletResponse['address'],
+                            'currency' => $currency,
+                            'balance' => 0,
+                            'is_active' => true,
+                        ]);
+                    } else {
+                        throw new \Exception("Failed to create Bridge wallet for {$currency}.");
+                    }
                 }
             }
 
             // Determine user type and fee
             $userType = $user->type ?? ($kycVerification->verification_type === 'kyb' ? 'business' : 'individual');
             $fee = TransactionFee::accountCreationFee($userType);
-            $wallet = $user->wallet;
 
-            // Debit user wallet
-            $wallet->balance -= $fee; // allows negative
-            $wallet->save();
+            // Debit USD wallet for verification fee
+            $usdWallet = $user->wallets()->where('currency', 'USD')->first();
+            $usdWallet->balance -= $fee; // allows negative
+            $usdWallet->save();
 
             // Credit platform wallet
             $platformWallet->balance += $fee;
@@ -115,7 +123,7 @@ class KycManagementController extends Controller
 
             // Record transaction
             Transaction::create([
-                'wallet_id' => $wallet->id,
+                'wallet_id' => $usdWallet->id,
                 'reference' => Str::uuid(),
                 'type' => 'withdrawal',
                 'amount' => $fee,
@@ -126,8 +134,8 @@ class KycManagementController extends Controller
                 'metadata' => ['note' => 'Verification fee on KYC/KYB approval'],
             ]);
 
-            // Optional: Bridge on-chain transfer
-            if ($user->bridge_customer_id && $user->wallet->wallet_address && $platformWallet->wallet_address) {
+            // Optional: Bridge on-chain transfer (USD wallet)
+            if ($user->bridge_customer_id && $usdWallet->wallet_address && $platformWallet->wallet_address) {
                 $bridge->makeTransfer([
                     'from_customer_id' => $user->bridge_customer_id,
                     'to_wallet_address' => $platformWallet->wallet_address,
@@ -148,6 +156,7 @@ class KycManagementController extends Controller
         return redirect()->route('admin.kyc.index')
             ->with('success', "KYC/KYB verification for {$user->name} approved and fee applied.");
     }
+
 
 
 

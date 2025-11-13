@@ -34,51 +34,46 @@ class User extends Authenticatable
         'password' => 'hashed',
     ];
 
-    // Auto-load wallet when fetching user
-    protected $with = ['wallet'];
+    // Don't auto-load wallet since there are now multiple
+    // protected $with = ['wallet'];
 
-    /**
-     * Get the user's full name
-     */
     public function getFullNameAttribute()
     {
         return $this->first_name . ' ' . $this->last_name;
     }
 
-    /**
-     * Get the wallet tied to the user
-     */
-    public function wallet()
+    public function wallets()
     {
-        return $this->hasOne(Wallet::class);
+        return $this->hasMany(Wallet::class);
     }
 
-    /**
-     * Get the user's KYC verification
-     */
+    public function walletByCurrency(string $currency): ?Wallet
+    {
+        return $this->wallets()->where('currency', $currency)->first();
+    }
+
     public function kycVerification()
     {
         return $this->hasOne(KycVerification::class);
     }
 
-    /**
-     * Get the admin who last updated this user
-     */
     public function updatedBy()
     {
         return $this->belongsTo(Admin::class, 'updated_by');
     }
 
     /**
-     * Automatically create a wallet when user is created
+     * Automatically create USD and USDC wallets when user is created
      */
     protected static function booted()
     {
         static::created(function ($user) {
-            if (!$user->wallet) {
-                $user->wallet()->create([
+            $currencies = ['USD', 'USDC'];
+
+            foreach ($currencies as $currency) {
+                $user->wallets()->create([
                     'wallet_address' => 'WALLET'.strtoupper(uniqid()),
-                    'currency' => 'USD',
+                    'currency' => $currency,
                     'balance' => 0,
                     'is_active' => true,
                 ]);
