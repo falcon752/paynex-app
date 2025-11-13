@@ -6,11 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\KycVerification;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Models\PlatformWallet;
+use App\Models\Transaction;
+use App\Services\TransactionFee;
+
 use App\Services\BridgeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class KycManagementController extends Controller
 {
@@ -37,20 +42,26 @@ class KycManagementController extends Controller
         return view('admin.kyc.show', compact('kycVerification'));
     }
 
-    public function approve(Request $request, $id)
-    {
-        if (!Auth::guard('admin')->check()) {
-            return redirect()->route('admin-login');
-        }
+public function approve(Request $request, $id)
+{
+    if (!Auth::guard('admin')->check()) {
+        return redirect()->route('admin-login');
+    }
 
-        $request->validate([
-            'admin_notes' => 'nullable|string|max:1000',
-        ]);
+    $request->validate([
+        'admin_notes' => 'nullable|string|max:1000',
+    ]);
 
-        $kycVerification = KycVerification::findOrFail($id);
-        $user = $kycVerification->user;
+    $kycVerification = KycVerification::findOrFail($id);
+    $user = $kycVerification->user;
 
-        // Update KYC status first
+    \DB::beginTransaction();
+
+    try {
+        $bridge = new BridgeService();
+        $platformWallet = PlatformWallet::first(); // Paynex platform wallet
+
+        // Update KYC status
         $kycVerification->update([
             'status' => 'approved',
             'admin_notes' => $request->admin_notes,
@@ -58,60 +69,89 @@ class KycManagementController extends Controller
             'reviewed_by' => Auth::guard('admin')->id(),
         ]);
 
-        try {
-            $bridge = new BridgeService();
+        // Ensure Bridge customer exists
+        if (!$user->bridge_customer_id) {
+            $bridgeCustomer = $bridge->createCustomer([
+                'full_name' => $user->name,
+                'email' => $user->email,
+                'type' => $kycVerification->verification_type === 'kyb' ? 'business' : 'individual',
+            ]);
 
-            // Create Bridge customer if not exists
-            if (!$user->bridge_customer_id) {
-                $bridgeCustomer = $bridge->createCustomer([
-                    'full_name' => $user->name,
-                    'email' => $user->email,
-                    'type' => $kycVerification->verification_type === 'kyb' ? 'business' : 'individual',
+            $bridgeCustomerId = $bridgeCustomer['id'] ?? $bridgeCustomer['customer_id'] ?? null;
+
+            if (!$bridgeCustomerId) {
+                throw new \Exception('Failed to create Bridge customer.');
+            }
+
+            $user->updateQuietly(['bridge_customer_id' => $bridgeCustomerId]);
+        }
+
+        // Ensure Bridge wallet exists
+        if (!$user->wallet->wallet_address || str_contains($user->wallet->wallet_address, 'placeholder')) {
+            $walletResponse = $bridge->createWallet($user->bridge_customer_id, 'solana');
+
+            if (!empty($walletResponse['address'])) {
+                $user->wallet->update([
+                    'wallet_address' => $walletResponse['address'],
+                    'is_active' => true,
                 ]);
-
-                $bridgeCustomerId = $bridgeCustomer['id'] ?? $bridgeCustomer['customer_id'] ?? null;
-
-                if ($bridgeCustomerId) {
-                    $user->updateQuietly(['bridge_customer_id' => $bridgeCustomerId]);
-                } else {
-                    Log::error('Bridge customer creation failed during KYC approval', [
-                        'user_id' => $user->id,
-                        'response' => $bridgeCustomer,
-                    ]);
-                    return back()->with('error', 'Failed to create Bridge customer for user.');
-                }
+            } else {
+                throw new \Exception('Failed to create Bridge wallet.');
             }
+        }
 
-            // Create wallet only if user doesn't already have one
-            if (!$user->wallet) {
-                $walletResponse = $bridge->createWallet($user->bridge_customer_id, 'solana');
+        // Determine user type and fee
+        $userType = $user->type ?? ($kycVerification->verification_type === 'kyb' ? 'business' : 'individual');
+        $fee = TransactionFee::accountCreationFee($userType);
+        $wallet = $user->wallet;
 
-                if (!empty($walletResponse['address'])) {
-                    Wallet::create([
-                        'user_id' => $user->id,
-                        'wallet_address' => $walletResponse['address'],
-                        'currency' => 'USD',
-                        'balance' => 0,
-                        'is_active' => true,
-                    ]);
-                } else {
-                    Log::error('Bridge wallet creation failed during KYC approval', [
-                        'user_id' => $user->id,
-                        'bridge_customer_id' => $user->bridge_customer_id,
-                        'response' => $walletResponse,
-                    ]);
-                }
-            }
-        } catch (\Exception $e) {
-            Log::error('Error during KYC approval wallet creation: ' . $e->getMessage(), [
-                'user_id' => $user->id,
+        // Debit user wallet
+        $wallet->balance -= $fee; // allows negative
+        $wallet->save();
+
+        // Credit platform wallet
+        $platformWallet->balance += $fee;
+        $platformWallet->save();
+
+        // Record transaction
+        Transaction::create([
+            'wallet_id' => $wallet->id,
+            'reference' => Str::uuid(),
+            'type' => 'withdrawal',
+            'amount' => $fee,
+            'fee' => 0,
+            'currency' => 'USD',
+            'status' => 'completed',
+            'to_address' => $platformWallet->wallet_address,
+            'metadata' => ['note' => 'Verification fee on KYC/KYB approval'],
+        ]);
+
+        // Optional: Bridge on-chain transfer
+        if ($user->bridge_customer_id && $user->wallet->wallet_address && $platformWallet->wallet_address) {
+            $bridge->makeTransfer([
+                'from_customer_id' => $user->bridge_customer_id,
+                'to_wallet_address' => $platformWallet->wallet_address,
+                'amount' => $fee,
+                'currency' => 'USD',
             ]);
         }
 
-        return redirect()->route('admin.kyc.index')
-            ->with('success', "KYC verification for {$user->name} has been approved and wallet created successfully.");
+        \DB::commit();
+    } catch (\Exception $e) {
+        \DB::rollBack();
+        Log::error('Error during KYC/KYB approval: ' . $e->getMessage(), [
+            'user_id' => $user->id,
+        ]);
+        return back()->with('error', 'An error occurred during KYC/KYB approval.');
     }
 
+    return redirect()->route('admin.kyc.index')
+        ->with('success', "KYC/KYB verification for {$user->name} approved and fee applied.");
+}
+
+
+
+    
     public function reject(Request $request, $id)
     {
         if (!Auth::guard('admin')->check()) {
