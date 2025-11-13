@@ -7,7 +7,7 @@ use App\Models\Transaction;
 use App\Services\TransactionFee;
 use Illuminate\Support\Str;
 
-$user = User::find(9);
+$user = User::find(15);
 $wallet = $user->wallet;
 
 $amount = 200; // say $200 coming in

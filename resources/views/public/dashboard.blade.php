@@ -19,36 +19,62 @@
     </div>
 
     <!-- Balance Cards -->
-    <div class="row g-4 mb-4">
-      <div class="col-lg-4 col-md-6">
-        <div class="balance-card">
-          <div class="balance-header">
-            <h3>USD Balance</h3>
-          </div>
-          <div class="balance-amount">
-            <span class="amount">$8,540.00</span>
-            <span class="status">Available</span>
-          </div>
-          <div class="balance-action">
-            <button class="action-btn">Convert</button>
-          </div>
-        </div>
+<!-- Balance Cards -->
+<div class="row g-4 mb-4">
+  <!-- USD Balance -->
+  <div class="col-lg-6 col-md-6">
+    <div class="balance-card">
+      <div class="balance-header">
+        <h3>USD Balance</h3>
       </div>
-      <div class="col-lg-4 col-md-6">
-        <div class="balance-card">
-          <div class="balance-header">
-            <h3>USDT / USDC Balance</h3>
-          </div>
-          <div class="balance-amount">
-            <span class="amount">0.00</span>
-            <span class="status">Available</span>
-          </div>
-          <div class="balance-action">
-            <button class="action-btn">Withdraw</button>
-          </div>
-        </div>
+      <div class="balance-amount">
+        @if($kycVerification && $kycVerification->status === 'approved')
+          <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
+          <span class="status">Available</span>
+        @else
+          <span class="amount">---</span>
+          <span class="status">Complete verification to own a wallet</span>
+        @endif
       </div>
-      <div class="col-lg-4 col-md-6">
+      <div class="balance-action">
+        @if($kycVerification && $kycVerification->status === 'approved')
+          <button class="action-btn">Convert</button>
+        @else
+          <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
+        @endif
+      </div>
+    </div>
+  </div>
+
+  <!-- USDC Balance -->
+  <div class="col-lg-6 col-md-6">
+    <div class="balance-card">
+      <div class="balance-header">
+        <h3>USDC Balance</h3>
+      </div>
+      <div class="balance-amount">
+        @if($kycVerification && $kycVerification->status === 'approved')
+          <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
+          <span class="status">Available</span>
+        @else
+          <span class="amount">---</span>
+          <span class="status">Complete verification to own a wallet</span>
+        @endif
+      </div>
+      <div class="balance-action">
+        @if($kycVerification && $kycVerification->status === 'approved')
+          <button class="action-btn">Withdraw</button>
+        @else
+          <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
+        @endif
+      </div>
+    </div>
+  </div>
+</div>
+
+
+    <!-- NGN Balance -->
+      <!-- <div class="col-lg-4 col-md-6">
         <div class="balance-card">
           <div class="balance-header">
             <h3>NGN Balance</h3>
@@ -61,7 +87,7 @@
             <button class="action-btn">Withdraw</button>
           </div>
         </div>
-      </div>
+      </div> -->
     </div>
 
     <!-- KYC Verification Status Card -->
@@ -192,57 +218,42 @@
             <h3>Recent Transactions</h3>
           </div>
           <div class="transactions-table">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Type</th>
-                  <th>From</th>
-                  <th>To</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>18 Oct</td>
-                  <td>Conversion</td>
-                  <td>USD</td>
-                  <td>USDT</td>
-                  <td>$500.00</td>
-                  <td>
-                    <span class="status-badge completed">Completed</span>
-                    <span class="status-dot">•</span>
-                  </td>
-                </tr>
-                <tr>
-                  <td>17 Oct</td>
-                  <td>Deposit</td>
-                  <td>External</td>
-                  <td>USD</td>
-                  <td>$1,200.00</td>
-                  <td>
-                    <span class="status-badge completed">Completed</span>
-                    <span class="status-dot">•</span>
-                  </td>
-                </tr>
-                <tr>
-                  <td>15 Oct</td>
-                  <td>Conversion</td>
-                  <td>USD</td>
-                  <td>NGN</td>
-                  <td>₦450,000.00</td>
-                  <td>
-                    <span class="status-badge completed">Completed</span>
-                    <span class="status-dot">•</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            @if($kycVerification && $kycVerification->status === 'approved' && $transactions->count() > 0)
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach($transactions as $tx)
+                    <tr>
+                      <td>{{ $tx->created_at->format('d M Y') }}</td>
+                      <td>{{ ucfirst($tx->type) }}</td>
+                      <td>{{ $tx->from_address ?? 'External' }}</td>
+                      <td>{{ $tx->to_address ?? $tx->wallet->currency }}</td>
+                      <td>{{ $tx->currency }} {{ number_format($tx->amount, 2) }}</td>
+                      <td>
+                        <span class="status-badge {{ $tx->status }}">{{ ucfirst($tx->status) }}</span>
+                        <span class="status-dot">•</span>
+                      </td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            @else
+              <p class="text-center p-4">No transactions available. Complete your KYC/KYB verification to start transacting.</p>
+            @endif
           </div>
         </div>
       </div>
     </div>
+
 
     <!-- Footer Disclaimer -->
     <div class="dashboard-footer">

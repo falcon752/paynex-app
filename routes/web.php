@@ -18,7 +18,7 @@ use App\Http\Controllers\WalletController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\admin\AdminWalletController;
 use App\Http\Controllers\admin\AdminTransactionController;
-// use App\Http\Controllers\public\UserDashboardController;
+use App\Http\Controllers\UserDashboardController;
 
 
 /*
@@ -57,9 +57,9 @@ Route::get('/kyc/{id}/download/{type}', [App\Http\Controllers\KycController::cla
 
 // Public/User Wallet & Transaction Routes
 Route::middleware('auth')->group(function () {
-    // Dashboard
-    // Route::get('/dashboard', [UserDashboardController::class, 'index'])
-    //     ->name('dashboard');
+    Route::middleware(['auth'])->group(function () {
+        Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
+    });
 
     // Wallets
     Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
