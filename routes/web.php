@@ -19,6 +19,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\admin\AdminWalletController;
 use App\Http\Controllers\admin\AdminTransactionController;
 use App\Http\Controllers\UserDashboardController;
+use App\Http\Controllers\ConversionController;
 
 
 /*
@@ -59,6 +60,8 @@ Route::get('/kyc/{id}/download/{type}', [App\Http\Controllers\KycController::cla
 Route::middleware('auth')->group(function () {
     Route::middleware(['auth'])->group(function () {
         Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
+        Route::post('/convert', [ConversionController::class, 'convert'])->name('wallet.convert');
+
     });
 
     // Wallets

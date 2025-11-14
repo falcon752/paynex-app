@@ -156,29 +156,30 @@
             <div class="currency-selectors">
               <div class="selector-group">
                 <label>From</label>
-                <select class="currency-select">
+                <select class="currency-select" id="fromCurrency" name="from_currency">
                   <option value="USD">USD</option>
-                  <option value="USDT">USDT</option>
+                  <option value="USDC">USDC</option>
                   <option value="NGN">NGN</option>
                 </select>
               </div>
               <div class="selector-group">
                 <label>To</label>
-                <select class="currency-select">
-                  <option value="USDT">USDT</option>
+                <select class="currency-select" id="toCurrency" name="to_currency">
+                  <option value="USDC">USDC</option>
                   <option value="USD">USD</option>
                   <option value="NGN">NGN</option>
                 </select>
               </div>
             </div>
             <div class="amount-input-group">
-              <input type="number" class="amount-input" placeholder="0.00" step="0.01">
-              <button class="preview-btn">Preview Rate</button>
+              <input type="number" class="amount-input" id="convertAmount" placeholder="0.00" step="0.01">
+              <button class="preview-btn" id="previewRateBtn">Preview Rate</button>
             </div>
-            <button class="convert-btn">Confirm Conversion</button>
+            <button class="convert-btn" id="confirmConvertBtn">Confirm Conversion</button>
           </div>
         </div>
       </div>
+
 
       <!-- Status Section -->
       <div class="col-lg-6">
@@ -262,6 +263,45 @@
   </div>
 </section>
 <!-- ======== End of Dashboard Section ======== -->
+    <script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('confirmConvertBtn');
+
+    btn.addEventListener('click', function() {
+        const fromCurrency = document.getElementById('fromCurrency').value;
+        const toCurrency = document.getElementById('toCurrency').value;
+        const amount = parseFloat(document.getElementById('convertAmount').value);
+
+        if (!amount || amount <= 0) {
+            alert("Enter a valid amount");
+            return;
+        }
+
+        fetch('{{ route("wallet.convert") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                from_currency: fromCurrency,
+                to_currency: toCurrency,
+                amount: amount
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert("Conversion successful!");
+                location.reload();
+            } else {
+                alert("Error: " + data.message);
+            }
+        })
+        .catch(err => console.error(err));
+    });
+});
+</script>
 @endsection
 
 @section('custom-css')
