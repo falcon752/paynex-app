@@ -43,6 +43,13 @@
                                 <span class="side-menu__label">My Profile </span>
                             </a>
                         </li>
+                        <li class="slide">
+                            <a href="{{ route('admin.platform.withdrawal.index') }}" class="side-menu__item">
+                                <i class="uil uil-wallet w-6 h-6 side-menu__icon"></i>
+                                <span class="side-menu__label">Withdraw Platform Fund</span>
+                            </a>
+                        </li>
+
                         <!-- Start::slide__category -->
                         <li class="slide__category"><span class="category-name">User Management</span></li>
                         <!-- End::slide__category -->

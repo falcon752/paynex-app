@@ -20,6 +20,10 @@ use App\Http\Controllers\admin\AdminWalletController;
 use App\Http\Controllers\admin\AdminTransactionController;
 use App\Http\Controllers\UserDashboardController;
 use App\Http\Controllers\ConversionController;
+use App\Http\Controllers\Admin\PlatformWithdrawalController;
+
+
+
 
 
 /*
@@ -48,6 +52,9 @@ Route::post('/login', [PublicAuthController::class, 'login'])->name('login');
 Route::post('/register', [PublicAuthController::class, 'register'])->name('register');
 Route::post('/logout', [PublicAuthController::class, 'logout'])->name('logout');
 Route::get('/dashboard', [PublicAuthController::class, 'dashboard'])->name('dashboard')->middleware('auth');
+Route::view('/transfer', 'public.transfer')->name('transfer');
+
+
 Route::get('/profile', [PublicAuthController::class, 'profile'])->name('profile')->middleware('auth');
 Route::post('/profile', [PublicAuthController::class, 'updateProfile'])->name('profile.update')->middleware('auth');
 Route::get('/settings', [PublicAuthController::class, 'settings'])->name('settings')->middleware('auth');
@@ -73,6 +80,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/transactions/{id}', [TransactionController::class, 'show'])->name('transactions.show');
     Route::post('/transactions/deposit', [TransactionController::class, 'deposit'])->name('transactions.deposit');
     Route::post('/transactions/withdraw', [TransactionController::class, 'withdraw'])->name('transactions.withdraw');
+
+    Route::get('/transfer', [TransactionController::class, 'showTransferPage'])->name('transfer');
+    
+    // API endpoints for AJAX
+    Route::post('/transfer/internal', [TransactionController::class, 'internalTransfer'])->name('transfer.internal');
+    Route::post('/transfer/outbound', [TransactionController::class, 'outboundWithdrawal'])->name('transfer.outbound');
 });
 
 // Admin Routes
@@ -110,17 +123,14 @@ Route::prefix('admin')->group(function () {
             Route::get('/{id}/download/{type}', [KycManagementController::class, 'downloadDocument'])->name('download');
             Route::post('/bulk-action', [KycManagementController::class, 'bulkAction'])->name('bulk-action');
         });
+        // Platform Wallet Withdrawal Routes
+        Route::prefix('platform-withdrawal')->name('admin.platform.withdrawal.')->group(function () {
+            // Show the withdrawal page
+            Route::get('/', [PlatformWithdrawalController::class, 'index'])->name('index');
+            Route::post('/', [PlatformWithdrawalController::class, 'withdraw'])->name('process');
+        });
 
-        // Admin Wallet & Transaction Routes
-        // // Wallets
-        // Route::get('/wallets', [AdminWalletController::class, 'index'])->name('admin.wallets.index');
-        // Route::get('/wallets/{id}', [AdminWalletController::class, 'show'])->name('admin.wallets.show');
 
-        // // Transactions
-        // Route::get('/transactions', [AdminTransactionController::class, 'index'])->name('admin.transactions.index');
-        // Route::get('/transactions/{id}', [AdminTransactionController::class, 'show'])->name('admin.transactions.show');
-        // Route::post('/transactions/{id}/approve', [AdminTransactionController::class, 'approve'])->name('admin.transactions.approve');
-        // Route::post('/transactions/{id}/reject', [AdminTransactionController::class, 'reject'])->name('admin.transactions.reject');
     });
  
 });

@@ -51,10 +51,9 @@ class User extends Authenticatable
     {
         return $this->wallets()->where('currency', $currency)->first();
     }
-
     public function kycVerification()
     {
-        return $this->hasOne(KycVerification::class);
+        return $this->hasOne(KycVerification::class)->latestOfMany();
     }
 
     public function updatedBy()
@@ -72,7 +71,7 @@ class User extends Authenticatable
 
             foreach ($currencies as $currency) {
                 $user->wallets()->create([
-                    'wallet_address' => 'WALLET'.strtoupper(uniqid()),
+                    'wallet_address' => 'PAYNEX'.strtoupper(uniqid()),
                     'currency' => $currency,
                     'balance' => 0,
                     'is_active' => true,

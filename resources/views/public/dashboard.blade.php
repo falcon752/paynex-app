@@ -19,58 +19,57 @@
     </div>
 
     <!-- Balance Cards -->
-<!-- Balance Cards -->
-<div class="row g-4 mb-4">
-  <!-- USD Balance -->
-  <div class="col-lg-6 col-md-6">
-    <div class="balance-card">
-      <div class="balance-header">
-        <h3>USD Balance</h3>
+    <div class="row g-4 mb-4">
+      <!-- USD Balance -->
+      <div class="col-lg-6 col-md-6">
+        <div class="balance-card">
+          <div class="balance-header">
+            <h3>USD Balance</h3>
+          </div>
+          <div class="balance-amount">
+            @if($kycVerification && $kycVerification->status === 'approved')
+              <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
+              <span class="status">Available</span>
+            @else
+              <span class="amount">---</span>
+              <span class="status">Complete verification to own a wallet</span>
+            @endif
+          </div>
+          <div class="balance-action">
+            @if($kycVerification && $kycVerification->status === 'approved')
+              <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
+            @else
+              <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
+            @endif
+          </div>
+        </div>
       </div>
-      <div class="balance-amount">
-        @if($kycVerification && $kycVerification->status === 'approved')
-          <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
-          <span class="status">Available</span>
-        @else
-          <span class="amount">---</span>
-          <span class="status">Complete verification to own a wallet</span>
-        @endif
-      </div>
-      <div class="balance-action">
-        @if($kycVerification && $kycVerification->status === 'approved')
-          <button class="action-btn">Convert</button>
-        @else
-          <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
-        @endif
-      </div>
-    </div>
-  </div>
 
-  <!-- USDC Balance -->
-  <div class="col-lg-6 col-md-6">
-    <div class="balance-card">
-      <div class="balance-header">
-        <h3>USDC Balance</h3>
-      </div>
-      <div class="balance-amount">
-        @if($kycVerification && $kycVerification->status === 'approved')
-          <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
-          <span class="status">Available</span>
-        @else
-          <span class="amount">---</span>
-          <span class="status">Complete verification to own a wallet</span>
-        @endif
-      </div>
-      <div class="balance-action">
-        @if($kycVerification && $kycVerification->status === 'approved')
-          <button class="action-btn">Withdraw</button>
-        @else
-          <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
-        @endif
+      <!-- USDC Balance -->
+      <div class="col-lg-6 col-md-6">
+        <div class="balance-card">
+          <div class="balance-header">
+            <h3>USDC Balance</h3>
+          </div>
+          <div class="balance-amount">
+            @if($kycVerification && $kycVerification->status === 'approved')
+              <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
+              <span class="status">Available</span>
+            @else
+              <span class="amount">---</span>
+              <span class="status">Complete verification to own a wallet</span>
+            @endif
+          </div>
+          <div class="balance-action">
+            @if($kycVerification && $kycVerification->status === 'approved')
+              <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
+            @else
+              <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
+            @endif
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-</div>
 
 
     <!-- NGN Balance -->
@@ -159,7 +158,7 @@
                 <select class="currency-select" id="fromCurrency" name="from_currency">
                   <option value="USD">USD</option>
                   <option value="USDC">USDC</option>
-                  <option value="NGN">NGN</option>
+                  <!-- <option value="NGN">NGN</option> -->
                 </select>
               </div>
               <div class="selector-group">
@@ -167,7 +166,7 @@
                 <select class="currency-select" id="toCurrency" name="to_currency">
                   <option value="USDC">USDC</option>
                   <option value="USD">USD</option>
-                  <option value="NGN">NGN</option>
+                  <!-- <option value="NGN">NGN</option> -->
                 </select>
               </div>
             </div>
@@ -219,7 +218,7 @@
             <h3>Recent Transactions</h3>
           </div>
           <div class="transactions-table">
-            @if($kycVerification && $kycVerification->status === 'approved' && $transactions->count() > 0)
+            @if($kycVerification && $kycVerification->status === 'approved' && count($transactions) > 0)
               <table class="table">
                 <thead>
                   <tr>
@@ -263,8 +262,8 @@
   </div>
 </section>
 <!-- ======== End of Dashboard Section ======== -->
-    <script>
-document.addEventListener('DOMContentLoaded', function () {
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
     const btn = document.getElementById('confirmConvertBtn');
 
     btn.addEventListener('click', function() {
@@ -301,7 +300,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .catch(err => console.error(err));
     });
 });
-</script>
+  </script>
 @endsection
 
 @section('custom-css')
