@@ -95,4 +95,22 @@ class BridgeService
 
         return null;
     }
+
+    public function submitKyc(string $customerId, array $kycData)
+{
+    $response = Http::withHeaders($this->headers())
+        ->post("{$this->baseUrl}/customers/{$customerId}/kyc", $kycData);
+
+    if ($response->successful()) {
+        return $response->json();
+    }
+
+    Log::error('Bridge submitKyc failed', [
+        'customer_id' => $customerId,
+        'response' => $response->body(),
+    ]);
+
+    return null;
+}
+
 }
