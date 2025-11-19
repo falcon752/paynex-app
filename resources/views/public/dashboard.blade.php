@@ -27,7 +27,7 @@
             <h3>USD Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($bridgeKycLink)
+            @if($kycStatus === 'verified')
               <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @else
@@ -36,7 +36,7 @@
             @endif
           </div>
           <div class="balance-action">
-            @if($bridgeKycLink)
+            @if($kycStatus === 'verified')
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
@@ -52,7 +52,7 @@
             <h3>USDC Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($bridgeKycLink)
+            @if($kycStatus === 'verified')
               <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @else
@@ -61,7 +61,7 @@
             @endif
           </div>
           <div class="balance-action">
-            @if($bridgeKycLink)
+            @if($kycStatus === 'verified')
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
@@ -69,10 +69,8 @@
           </div>
         </div>
       </div>
-    </div>
 
-
-    <!-- NGN Balance -->
+      <!-- NGN Balance -->
       <!-- <div class="col-lg-4 col-md-6">
         <div class="balance-card">
           <div class="balance-header">
@@ -100,9 +98,8 @@
             </div>
             <div class="kyc-action">
               <a href="{{ route('kyc.redirect') }}" class="kyc-btn" target="_blank">
-
                   <i class="fa-solid fa-shield-check"></i>
-                  @if($bridgeKycLink)
+                  @if($kycStatus === 'verified')
                       View Status
                   @else
                       Complete Verification
@@ -111,7 +108,7 @@
             </div>
           </div>
           <div class="kyc-status">
-            @if($bridgeKycLink)
+            @if($kycStatus === 'verified')
               <div class="status-info">
                 <div class="status-badge success">
                   <i class="fa-solid fa-check-circle"></i>
@@ -173,7 +170,6 @@
           </div>
         </div>
       </div>
-
 
       <!-- Status Section -->
       <div class="col-lg-6">
@@ -251,7 +247,6 @@
       </div>
     </div>
 
-
     <!-- Footer Disclaimer -->
     <div class="dashboard-footer">
       <p>Paynex provides financial technology services. Banking and crypto transactions are offered by licensed partners. Paynex is not a bank.</p>
@@ -259,8 +254,8 @@
   </div>
 </section>
 <!-- ======== End of Dashboard Section ======== -->
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
     const btn = document.getElementById('confirmConvertBtn');
 
     btn.addEventListener('click', function() {
@@ -297,7 +292,7 @@
         .catch(err => console.error(err));
     });
 });
-  </script>
+</script>
 @endsection
 
 @section('custom-css')
