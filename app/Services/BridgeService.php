@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Log;
 
 class BridgeService
 {
-    protected $apiKey;
-    protected $baseUrl;
+    protected string $apiKey;
+    protected string $baseUrl;
 
     public function __construct()
     {
@@ -17,100 +17,113 @@ class BridgeService
         $this->baseUrl = config('services.bridge.base_url');
     }
 
-    protected function headers()
+    protected function headers(): array
     {
         return [
             'Content-Type' => 'application/json',
-            'Api-Key' => $this->apiKey,
+            'Authorization' => "Bearer {$this->apiKey}",
             'Idempotency-Key' => (string) Str::uuid(),
         ];
     }
 
-    public function createCustomer(array $data)
+    /** Create Bridge customer (new user) */
+    public function createCustomer(array $data): ?array
     {
-        $response = Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/kyc_links", $data);
+        try {
+            $response = Http::withHeaders($this->headers())
+                ->post("{$this->baseUrl}/customers", $data);
 
-        if ($response->successful()) {
-            return $response->json();
-        }
+            if ($response->successful()) {
+                return $response->json();
+            }
 
-        Log::error('Bridge createCustomer failed', [
-            'response' => $response->body(),
-        ]);
-
-        return null;
-    }
-
-    public function createWallet(string $customerId, string $chain = 'solana')
-    {
-        $response = Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/customers/{$customerId}/wallets", [
-                'chain' => $chain
+            Log::error('Bridge createCustomer failed', [
+                'response' => $response->body(),
             ]);
-
-        if ($response->successful()) {
-            return $response->json();
-        }
-
-        Log::error('Bridge createWallet failed', [
-            'response' => $response->body(),
-        ]);
-
-        return null;
-    }
-
-    public function createVirtualAccount(string $customerId, array $source, array $destination, $developerFeePercent = 0)
-    {
-        $response = Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/customers/{$customerId}/virtual_accounts", [
-                'source' => $source,
-                'destination' => $destination,
-                'developer_fee_percent' => $developerFeePercent
+        } catch (\Exception $e) {
+            Log::error('Bridge createCustomer exception', [
+                'message' => $e->getMessage()
             ]);
-
-        if ($response->successful()) {
-            return $response->json();
         }
-
-        Log::error('Bridge createVirtualAccount failed', [
-            'response' => $response->body(),
-        ]);
 
         return null;
     }
 
-    public function makeTransfer(array $payload)
-    {
-        $response = Http::withHeaders($this->headers())
-            ->post("{$this->baseUrl}/transfers", $payload);
-
-        if ($response->successful()) {
-            return $response->json();
-        }
-
-        Log::error('Bridge makeTransfer failed', [
-            'response' => $response->body(),
-        ]);
-
-        return null;
-    }
-
-    public function submitKyc(string $customerId, array $kycData)
+    /** Get existing KYC link or generate a new one if missing/expired */
+// App\Services\BridgeService.php
+public function getOrCreateKycLink($userOrData): ?array
 {
-    $response = Http::withHeaders($this->headers())
-        ->post("{$this->baseUrl}/customers/{$customerId}/kyc", $kycData);
+    // Detect if it's a User object or already an array
+    if (is_object($userOrData)) {
+        $payload = [
+            'full_name' => $userOrData->name,
+            'email' => $userOrData->email,
+            'type' => $userOrData->user_type,
+        ];
 
-    if ($response->successful()) {
-        return $response->json();
+        if ($userOrData->user_type === 'business') {
+            $payload['endorsements'] = ['sepa'];
+        }
+    } elseif (is_array($userOrData)) {
+        $payload = $userOrData;
+    } else {
+        throw new \InvalidArgumentException('getOrCreateKycLink expects a User object or an array.');
     }
 
-    Log::error('Bridge submitKyc failed', [
-        'customer_id' => $customerId,
-        'response' => $response->body(),
-    ]);
+    $response = Http::withHeaders([
+        'Content-Type' => 'application/json',
+        'Api-Key' => $this->apiKey,
+        'Idempotency-Key' => (string) Str::uuid(),
+    ])->post("{$this->baseUrl}/kyc_links", $payload);
 
-    return null;
+    $data = $response->json();
+
+    if (isset($data['existing_kyc_link'])) {
+        $data = $data['existing_kyc_link'];
+    }
+
+    return [
+        'id' => $data['id'] ?? null,
+        'url' => $data['kyc_link'] ?? null,
+        'tos_link' => $data['tos_link'] ?? null,
+        'kyc_status' => $data['kyc_status'] ?? null,
+        'tos_status' => $data['tos_status'] ?? null,
+    ];
+}
+
+
+
+
+
+    /** Check KYC status by KYC link ID */
+    public function getKycStatus(string $kycLinkId): ?array
+    {
+        try {
+            $response = Http::withHeaders($this->headers())
+                ->get("{$this->baseUrl}/kyc_links/{$kycLinkId}");
+
+            if ($response->successful()) {
+                return $response->json(); // ['kyc_status', 'tos_status']
+            }
+
+            Log::error('Bridge getKycStatus failed', [
+                'kyc_link_id' => $kycLinkId,
+                'response' => $response->body(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Bridge getKycStatus exception', [
+                'kyc_link_id' => $kycLinkId,
+                'message' => $e->getMessage()
+            ]);
+        }
+
+        return null;
+    }
+    public function getDebugData() {
+    return [
+        'baseUrl' => $this->baseUrl,
+        'apiKey' => $this->apiKey,
+    ];
 }
 
 }

@@ -21,6 +21,7 @@ use App\Http\Controllers\admin\AdminTransactionController;
 use App\Http\Controllers\UserDashboardController;
 use App\Http\Controllers\ConversionController;
 use App\Http\Controllers\Admin\PlatformWithdrawalController;
+use App\Http\Controllers\KycLinkController;
 
 
 
@@ -86,6 +87,12 @@ Route::middleware('auth')->group(function () {
     // API endpoints for AJAX
     Route::post('/transfer/internal', [TransactionController::class, 'internalTransfer'])->name('transfer.internal');
     Route::post('/transfer/outbound', [TransactionController::class, 'outboundWithdrawal'])->name('transfer.outbound');
+
+    //KYC link
+    Route::get('/kyc/redirect', [KycLinkController::class, 'redirectToKyc'])->name('kyc.redirect');
+
+
+
 });
 
 // Admin Routes

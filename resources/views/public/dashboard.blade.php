@@ -27,7 +27,7 @@
             <h3>USD Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($kycVerification && $kycVerification->status === 'approved')
+            @if($bridgeKycLink)
               <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @else
@@ -36,10 +36,10 @@
             @endif
           </div>
           <div class="balance-action">
-            @if($kycVerification && $kycVerification->status === 'approved')
+            @if($bridgeKycLink)
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
             @else
-              <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
+              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @endif
           </div>
         </div>
@@ -52,7 +52,7 @@
             <h3>USDC Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($kycVerification && $kycVerification->status === 'approved')
+            @if($bridgeKycLink)
               <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @else
@@ -61,10 +61,10 @@
             @endif
           </div>
           <div class="balance-action">
-            @if($kycVerification && $kycVerification->status === 'approved')
+            @if($bridgeKycLink)
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
             @else
-              <a href="{{ route('kyc') }}" class="action-btn">Verify Now</a>
+              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @endif
           </div>
         </div>
@@ -99,31 +99,26 @@
               <p>Complete your identity verification to access all PAYNEX features</p>
             </div>
             <div class="kyc-action">
-              <a href="{{ route('kyc') }}" class="kyc-btn">
-                <i class="fa-solid fa-shield-check"></i>
-                @if($kycVerification && $kycVerification->status === 'approved')
-                  View Status
-                @else
-                  Complete Verification
-                @endif
+              <a href="{{ route('kyc.redirect') }}" class="kyc-btn" target="_blank">
+
+                  <i class="fa-solid fa-shield-check"></i>
+                  @if($bridgeKycLink)
+                      View Status
+                  @else
+                      Complete Verification
+                  @endif
               </a>
             </div>
           </div>
           <div class="kyc-status">
-            @if($kycVerification)
+            @if($bridgeKycLink)
               <div class="status-info">
-                <div class="status-badge {{ $kycVerification->status_color }}">
-                  <i class="fa-solid fa-{{ $kycVerification->status === 'approved' ? 'check-circle' : ($kycVerification->status === 'rejected' ? 'times-circle' : 'clock') }}"></i>
-                  {{ ucfirst(str_replace('_', ' ', $kycVerification->status)) }}
+                <div class="status-badge success">
+                  <i class="fa-solid fa-check-circle"></i>
+                  Verified via Bridge
                 </div>
                 <div class="status-details">
-                  <p><strong>Type:</strong> {{ strtoupper($kycVerification->verification_type) }} Verification</p>
-                  @if($kycVerification->submitted_at)
-                    <p><strong>Submitted:</strong> {{ $kycVerification->submitted_at->format('M d, Y H:i') }}</p>
-                  @endif
-                  @if($kycVerification->rejection_reason)
-                    <p><strong>Reason:</strong> {{ $kycVerification->rejection_reason }}</p>
-                  @endif
+                  <p>Your identity verification has been completed via Bridge.</p>
                 </div>
               </div>
             @else
@@ -218,7 +213,7 @@
             <h3>Recent Transactions</h3>
           </div>
           <div class="transactions-table">
-            @if($kycVerification && $kycVerification->status === 'approved' && count($transactions) > 0)
+            @if($bridgeKycLink && count($transactions) > 0)
               <table class="table">
                 <thead>
                   <tr>
@@ -247,7 +242,9 @@
                 </tbody>
               </table>
             @else
-              <p class="text-center p-4">No transactions available. Complete your KYC/KYB verification to start transacting.</p>
+              @if(!$bridgeKycLink)
+                <p class="text-center p-4">You haven't completed your KYC verification. Complete it now to start transacting.</p>
+              @endif
             @endif
           </div>
         </div>

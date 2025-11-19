@@ -2,40 +2,49 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Wallet;
-use App\Models\KycVerification;
 use Illuminate\Support\Facades\Auth;
+use App\Services\BridgeService;
 
 class UserDashboardController extends Controller
 {
     public function index()
     {
         $user = Auth::user();
+        $bridgeKycLink = null;
 
-        // Fetch user wallets by currency
-        $usdWallet = Wallet::where('user_id', $user->id)->where('currency', 'USD')->first();
-        $usdcWallet = Wallet::where('user_id', $user->id)->where('currency', 'USDC')->first();
+        if ($user->bridge_customer_id) {
+            $bridge = new BridgeService();
+            $endorsements = $user->user_type === 'business' ? ['sepa'] : [];
 
-        // Fetch KYC/KYB status
-        $kycVerification = KycVerification::where('user_id', $user->id)->latest()->first();
+            // Get or create a fresh KYC link
+            $kycData = $bridge->getOrCreateKycLink($user);
 
-        // Fetch transactions from existing wallets
+            $bridgeKycLink = $kycData['url'] ?? null;
+
+            // Update user record if new KYC link ID is returned
+            if (!empty($kycData['id']) && $user->kyc_link_id !== $kycData['id']) {
+                $user->update([
+                    'kyc_link_id' => $kycData['id'],
+                    'kyc_status' => $user->kyc_status ?? 'in_progress',
+                ]);
+            }
+        }
+
+        // Fetch wallet balances and transactions
+        $usdWallet = $user->walletByCurrency('USD');
+        $usdcWallet = $user->walletByCurrency('USDC');
+
         $transactions = collect();
-        if ($usdWallet) {
-            $transactions = $transactions->merge($usdWallet->transactions);
-        }
-        if ($usdcWallet) {
-            $transactions = $transactions->merge($usdcWallet->transactions);
-        }
-
-        // Sort transactions by most recent
+        if ($usdWallet) $transactions = $transactions->merge($usdWallet->transactions);
+        if ($usdcWallet) $transactions = $transactions->merge($usdcWallet->transactions);
         $transactions = $transactions->sortByDesc('created_at');
 
         return view('public.dashboard', [
             'usdWallet' => $usdWallet,
             'usdcWallet' => $usdcWallet,
-            'kycVerification' => $kycVerification,
             'transactions' => $transactions,
+            'bridgeKycLink' => $bridgeKycLink,
+            'kycStatus' => $user->kyc_status,
         ]);
     }
 }

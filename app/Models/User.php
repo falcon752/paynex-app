@@ -22,6 +22,8 @@ class User extends Authenticatable
         'admin_notes',
         'updated_by',
         'bridge_customer_id',
+        'kyc_link_id',
+        'user_type',
     ];
 
     protected $hidden = [
