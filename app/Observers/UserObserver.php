@@ -8,42 +8,34 @@ use Illuminate\Support\Facades\Log;
 
 class UserObserver
 {
-public function created(User $user)
-{
-    $bridge = new BridgeService();
+    public function created(User $user)
+    {
+        $bridge = new BridgeService();
 
-    // Step 1: Create Bridge customer
-    $customer = $bridge->createCustomer([
-        'full_name' => $user->name,
-        'email' => $user->email,
-        'type' => $user->user_type ?? 'individual'
-    ]);
+        try {
+            // Generate KYC link (auto-creates customer if missing)
+            $kyc = $bridge->getOrCreateKycLink($user);
 
-    // Step 2: Only proceed if customer was successfully created
-    if (!empty($customer['id'])) {
+            $bridgeCustomerId = $kyc['raw']['customer_id'] ?? null;
 
-        // Save customer ID first
-        $user->updateQuietly([
-            'bridge_customer_id' => $customer['id'],
-            'kyc_status' => 'not_started',
-        ]);
+            if (!$bridgeCustomerId || !$kyc['id']) {
+                Log::warning("Failed to generate Bridge customer or KYC link", [
+                    'user_id' => $user->id,
+                    'kyc_response' => $kyc
+                ]);
+                return;
+            }
 
-        // Step 3: Generate KYC link immediately
-        $kyc = $bridge->getOrCreateKycLink($user);
-
-        if (!empty($kyc['id'])) {
-            // Save KYC link details
+            // Save Bridge customer ID and KYC link
             $user->updateQuietly([
+                'bridge_customer_id' => $bridgeCustomerId,
                 'bridge_kyc_link_id' => $kyc['id'],
                 'kyc_link' => $kyc['url'],
+                'kyc_status' => $kyc['kyc_status'] ?? 'not_started',
             ]);
-        } else {
-            Log::warning("Failed to generate KYC link for user ID {$user->id}");
+
+        } catch (\Exception $e) {
+            Log::error("Bridge KYC creation failed for user {$user->id}: " . $e->getMessage());
         }
-
-    } else {
-        Log::warning("Failed to create Bridge customer for user ID {$user->id}");
     }
-}
-
 }
