@@ -61,6 +61,7 @@ class AuthController extends Controller
             'company_name' => 'required|string|max:255',
             'password' => 'required|string|min:8|confirmed',
             'terms' => 'required|accepted',
+            'user_type' => 'required|in:individual,business', // added
         ]);
 
         if ($validator->fails()) {
@@ -76,6 +77,7 @@ class AuthController extends Controller
             'email' => $request->email,
             'company_name' => $request->company_name,
             'password' => Hash::make($request->password),
+            'user_type' => $request->user_type, // saved here
         ]);
 
         Auth::login($user);
@@ -83,6 +85,7 @@ class AuthController extends Controller
         return redirect('/dashboard')
             ->with('success', 'Welcome to PAYNEX! Your account has been created successfully.');
     }
+
 
     /**
      * Handle user logout

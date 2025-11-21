@@ -124,6 +124,24 @@
               </div>
 
               <div class="form-group">
+                <label>User Type</label>
+                <div class="user-type-group">
+                  <label class="radio-label">
+                    <input type="radio" name="user_type" value="individual" required
+                      {{ old('user_type') === 'individual' ? 'checked' : '' }}> Individual
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="user_type" value="business"
+                      {{ old('user_type') === 'business' ? 'checked' : '' }}> Business
+                  </label>
+                </div>
+                @error('user_type')
+                  <span class="error-message">{{ $message }}</span>
+                @enderror
+              </div>
+
+
+              <div class="form-group">
                 <label for="signup-password">Password</label>
                 <div class="input-group">
                   <i class="fa-solid fa-lock"></i>
@@ -294,6 +312,36 @@
 .input-group .form-control::placeholder {
   color: rgba(255, 255, 255, 0.5);
 }
+
+
+
+.user-type-group {
+  display: flex;
+  gap: 20px;
+  margin-top: 10px;
+}
+
+.user-type-group input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #8176FF;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.user-type-group .radio-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+
 
 .password-toggle {
   position: absolute;
