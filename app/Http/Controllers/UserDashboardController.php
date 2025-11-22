@@ -11,21 +11,26 @@ class UserDashboardController extends Controller
     {
         $user = Auth::user();
         $bridgeKycLink = null;
+        $endorsementStatus = 'not_approved'; // Default value if no endorsement data is available
 
         if ($user->bridge_customer_id) {
             $bridge = new BridgeService();
-            $endorsements = $user->user_type === 'business' ? ['sepa'] : [];
 
-            // Get or create a fresh KYC link
+            // Fetch the endorsement status directly from the Bridge API
+            $kycData = $bridge->checkKycStatus($user->bridge_customer_id);
+
+            // Get the base endorsement status from the fetched data
+            $endorsementStatus = $kycData['base_endorsement'] ?? 'not_approved';
+
+            // Get or create a fresh KYC link (still using the previous logic for KYC link generation)
             $kycData = $bridge->getOrCreateKycLink($user);
-
             $bridgeKycLink = $kycData['url'] ?? null;
 
-            // Update user record if new KYC link ID is returned
+            // Optionally update user record if you want to store the KYC link ID
             if (!empty($kycData['id']) && $user->kyc_link_id !== $kycData['id']) {
                 $user->update([
                     'kyc_link_id' => $kycData['id'],
-                    'kyc_status' => $user->kyc_status ?? 'in_progress',
+                    'kyc_status' => $user->kyc_status ?? 'in_progress', // This can be kept or removed as we no longer rely on it
                 ]);
             }
         }
@@ -44,7 +49,7 @@ class UserDashboardController extends Controller
             'usdcWallet' => $usdcWallet,
             'transactions' => $transactions,
             'bridgeKycLink' => $bridgeKycLink,
-            'kycStatus' => $user->kyc_status,
+            'endorsementStatus' => $endorsementStatus, // Pass endorsement status to the view
         ]);
     }
 }

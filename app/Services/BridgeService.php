@@ -17,22 +17,36 @@ class BridgeService
         $this->baseUrl = config('services.bridge.base_url');
     }
 
-    protected function headers(): array
+    /**
+     * Headers for POST requests (create customer / KYC link)
+     */
+    protected function postHeaders(): array
     {
         return [
             'Content-Type' => 'application/json',
-            'Authorization' => "Bearer {$this->apiKey}",
+            'Api-Key' => $this->apiKey,
             'Idempotency-Key' => (string) Str::uuid(),
         ];
     }
 
     /**
-     * Create Bridge customer (new user)
+     * Headers for GET requests (fetch customer / KYC status)
+     */
+    protected function getHeaders(): array
+    {
+        return [
+            'Content-Type' => 'application/json',
+            'Api-Key' => $this->apiKey,
+        ];
+    }
+
+    /**
+     * Create Bridge customer
      */
     public function createCustomer(array $data): ?array
     {
         try {
-            $response = Http::withHeaders($this->headers())
+            $response = Http::withHeaders($this->postHeaders())
                 ->post("{$this->baseUrl}/customers", $data);
 
             if ($response->successful()) {
@@ -52,11 +66,12 @@ class BridgeService
     }
 
     /**
-     * Get existing KYC link or generate a new one if missing/expired.
-     * Automatically creates customer if missing.
+     * Create or fetch KYC link
      */
     public function getOrCreateKycLink($userOrData): ?array
     {
+        $payload = [];
+
         if (is_object($userOrData)) {
             $payload = [
                 'full_name' => $userOrData->user_type === 'business'
@@ -76,11 +91,8 @@ class BridgeService
         }
 
         try {
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/json',
-                'Api-Key' => $this->apiKey,
-                'Idempotency-Key' => (string) Str::uuid(),
-            ])->post("{$this->baseUrl}/kyc_links", $payload);
+            $response = Http::withHeaders($this->postHeaders())
+                ->post("{$this->baseUrl}/kyc_links", $payload);
 
             $data = $response->json();
 
@@ -106,12 +118,70 @@ class BridgeService
     }
 
     /**
-     * Check KYC status by KYC link ID
+     * Fetch existing Bridge customer by ID
      */
-    public function getKycStatus(string $kycLinkId): ?array
+    public function getCustomer(string $customerId): ?array
     {
         try {
-            $response = Http::withHeaders($this->headers())
+            $response = Http::withHeaders($this->getHeaders())
+                ->get("{$this->baseUrl}/customers/{$customerId}");
+
+            if ($response->successful()) {
+                return $response->json();
+            }
+
+            Log::error('Bridge getCustomer failed', [
+                'customer_id' => $customerId,
+                'response' => $response->body(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Bridge getCustomer exception', [
+                'customer_id' => $customerId,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Check KYC status for a customer (using customer ID)
+     * Returns array with:
+     *   - kyc_status: approved / pending / not_started
+     *   - base_endorsement: approved / not_approved / not_found
+     */
+    public function checkKycStatus(string $customerId): array
+    {
+        $customer = $this->getCustomer($customerId);
+
+        if (!$customer) {
+            return [
+                'kyc_status' => 'not_found',
+                'base_endorsement' => 'not_found',
+                'raw' => null,
+            ];
+        }
+
+        $kycStatus = $customer['kyc_status'] ?? 'not_started';
+
+        $baseEndorsement = collect($customer['endorsements'] ?? [])
+            ->where('name', 'base')
+            ->first()['status'] ?? 'not_approved';
+
+        return [
+            'kyc_status' => $kycStatus,
+            'base_endorsement' => $baseEndorsement,
+            'raw' => $customer,
+        ];
+    }
+
+    /**
+     * Fetch KYC status by KYC link ID (optional)
+     */
+    public function getKycStatusByLink(string $kycLinkId): ?array
+    {
+        try {
+            $response = Http::withHeaders($this->getHeaders())
                 ->get("{$this->baseUrl}/kyc_links/{$kycLinkId}");
 
             if ($response->successful()) {

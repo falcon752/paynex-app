@@ -27,7 +27,7 @@
             <h3>USD Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($kycStatus === 'verified')
+            @if($endorsementStatus === 'approved') <!-- Update here -->
               <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @else
@@ -36,7 +36,7 @@
             @endif
           </div>
           <div class="balance-action">
-            @if($kycStatus === 'verified')
+            @if($endorsementStatus === 'approved') <!-- Update here -->
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
@@ -52,7 +52,7 @@
             <h3>USDC Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($kycStatus === 'verified')
+            @if($endorsementStatus === 'approved') <!-- Update here -->
               <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @else
@@ -61,7 +61,7 @@
             @endif
           </div>
           <div class="balance-action">
-            @if($kycStatus === 'verified')
+            @if($endorsementStatus === 'approved') <!-- Update here -->
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
@@ -99,7 +99,7 @@
             <div class="kyc-action">
               <a href="{{ route('kyc.redirect') }}" class="kyc-btn" target="_blank">
                   <i class="fa-solid fa-shield-check"></i>
-                  @if($kycStatus === 'verified')
+                  @if($endorsementStatus === 'approved') <!-- Update here -->
                       View Status
                   @else
                       Complete Verification
@@ -108,7 +108,7 @@
             </div>
           </div>
           <div class="kyc-status">
-            @if($kycStatus === 'verified')
+            @if($endorsementStatus === 'approved') <!-- Update here -->
               <div class="status-info">
                 <div class="status-badge success">
                   <i class="fa-solid fa-check-circle"></i>
@@ -134,6 +134,7 @@
         </div>
       </div>
     </div>
+
 
     <!-- Convert and Status Section -->
     <div class="row g-4 mb-4">
@@ -246,6 +247,7 @@
         </div>
       </div>
     </div>
+
 
     <!-- Footer Disclaimer -->
     <div class="dashboard-footer">
