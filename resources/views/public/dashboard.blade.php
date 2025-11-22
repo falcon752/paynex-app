@@ -30,6 +30,9 @@
             @if($endorsementStatus === 'approved') <!-- Update here -->
               <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
+            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+              <span class="amount">---</span>
+              <span class="status">Verification pending</span>
             @else
               <span class="amount">---</span>
               <span class="status">Complete verification to own a wallet</span>
@@ -38,6 +41,8 @@
           <div class="balance-action">
             @if($endorsementStatus === 'approved') <!-- Update here -->
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
+            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @endif
@@ -55,6 +60,9 @@
             @if($endorsementStatus === 'approved') <!-- Update here -->
               <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
+            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+              <span class="amount">---</span>
+              <span class="status">Verification pending</span>
             @else
               <span class="amount">---</span>
               <span class="status">Complete verification to own a wallet</span>
@@ -63,6 +71,8 @@
           <div class="balance-action">
             @if($endorsementStatus === 'approved') <!-- Update here -->
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
+            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @endif
@@ -101,6 +111,8 @@
                   <i class="fa-solid fa-shield-check"></i>
                   @if($endorsementStatus === 'approved') <!-- Update here -->
                       View Status
+                  @elseif($endorsementStatus === 'pending') <!-- Update here -->
+                      Verification Pending
                   @else
                       Complete Verification
                   @endif
@@ -116,6 +128,16 @@
                 </div>
                 <div class="status-details">
                   <p>Your identity verification has been completed via Bridge.</p>
+                </div>
+              </div>
+            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+              <div class="status-info">
+                <div class="status-badge warning">
+                  <i class="fa-solid fa-exclamation-triangle"></i>
+                  Pending Verification
+                </div>
+                <div class="status-details">
+                  <p>Your verification is currently pending. You will be notified once approved.</p>
                 </div>
               </div>
             @else
@@ -134,7 +156,6 @@
         </div>
       </div>
     </div>
-
 
     <!-- Convert and Status Section -->
     <div class="row g-4 mb-4">
@@ -296,6 +317,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endsection
+
 
 @section('custom-css')
 <style>

@@ -201,4 +201,65 @@ class BridgeService
 
         return null;
     }
+
+
+        /**
+     * Create a wallet for a verified Bridge customer
+     */
+    public function createWallet(string $customerId, string $chain = 'solana'): ?array
+    {
+        try {
+            // Prepare the request payload for wallet creation
+            $payload = [
+                'chain' => $chain,
+            ];
+
+            // Send the request to create the wallet
+            $response = Http::withHeaders($this->postHeaders())
+                ->post("{$this->baseUrl}/v0/customers/{$customerId}/wallets", $payload);
+
+            // Check if the request was successful
+            if ($response->successful()) {
+                return $response->json();
+            }
+
+            // Log an error if the request fails
+            Log::error('Bridge createWallet failed', [
+                'customer_id' => $customerId,
+                'response' => $response->body(),
+            ]);
+        } catch (\Exception $e) {
+            // Log the exception if an error occurs
+            Log::error('Bridge createWallet exception', [
+                'message' => $e->getMessage(),
+                'customer_id' => $customerId,
+            ]);
+        }
+
+        return null;
+    }
+
+       public function getWallets(string $customerId): ?array
+    {
+        try {
+            $response = Http::withHeaders($this->getHeaders())
+                ->get("{$this->baseUrl}/v0/customers/{$customerId}/wallets");
+
+            if ($response->successful()) {
+                return $response->json(); // Return wallet data as array
+            }
+
+            Log::error('Bridge getWallets failed', [
+                'customer_id' => $customerId,
+                'response' => $response->body(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Bridge getWallets exception', [
+                'customer_id' => $customerId,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
 }
