@@ -11,19 +11,13 @@ class Wallet extends Model
 
     protected $fillable = [
         'user_id',
-        'wallet_address',
-        'currency',
-        'balance',
-        'is_active',
+        'bridge_wallet_id',
+        'chain',
+        'address',
     ];
 
     public function user()
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function transactions()
-    {
-        return $this->hasMany(Transaction::class);
     }
 }

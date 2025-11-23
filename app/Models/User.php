@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use App\Models\BlockchainWallet;
+use App\Models\WalletBalance;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
@@ -26,33 +29,33 @@ class User extends Authenticatable
         'user_type',
     ];
 
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
+    protected $hidden = ['password', 'remember_token'];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
 
-    // Don't auto-load wallet since there are now multiple
-    // protected $with = ['wallet'];
-
     public function getFullNameAttribute()
     {
         return $this->first_name . ' ' . $this->last_name;
     }
 
-    public function wallets()
+    public function blockchainWallets()
     {
-        return $this->hasMany(Wallet::class);
+        return $this->hasMany(BlockchainWallet::class);
     }
 
-    public function walletByCurrency(string $currency): ?Wallet
+    public function walletBalances()
     {
-        return $this->wallets()->where('currency', $currency)->first();
+        return $this->hasManyThrough(WalletBalance::class, BlockchainWallet::class, 'user_id', 'blockchain_wallet_id');
     }
+
+    public function walletByCurrency(string $currency): ?WalletBalance
+    {
+        return $this->walletBalances()->where('asset', $currency)->first();
+    }
+
     public function kycVerification()
     {
         return $this->hasOne(KycVerification::class)->latestOfMany();
@@ -64,21 +67,27 @@ class User extends Authenticatable
     }
 
     /**
-     * Automatically create USD and USDC wallets when user is created
+     * Automatically create blockchain wallet + USD/USDC balances
      */
     protected static function booted()
     {
-        static::created(function ($user) {
-            $currencies = ['USD', 'USDC'];
+        // static::created(function ($user) {
+        //     $currencies = ['USD', 'USDC'];
 
-            foreach ($currencies as $currency) {
-                $user->wallets()->create([
-                    'wallet_address' => 'PAYNEX'.strtoupper(uniqid()),
-                    'currency' => $currency,
-                    'balance' => 0,
-                    'is_active' => true,
-                ]);
-            }
-        });
+        //     // Create blockchain wallet
+        //     $blockchainWallet = $user->blockchainWallets()->create([
+        //         'bridge_wallet_id' => 'wallet_' . strtoupper(Str::random(8)), // temp, replaced by BridgeService later
+        //         'chain' => 'solana',
+        //         'address' => 'SOL' . strtoupper(Str::random(16)),
+        //     ]);
+
+        //     // Create balances for USD and USDC
+        //     foreach ($currencies as $currency) {
+        //         $blockchainWallet->balances()->create([
+        //             'asset' => $currency,
+        //             'balance' => 0,
+        //         ]);
+        //     }
+        // });
     }
 }

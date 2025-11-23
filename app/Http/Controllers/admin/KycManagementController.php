@@ -87,26 +87,26 @@ class KycManagementController extends Controller
             }
 
             // Ensure Bridge wallets exist for USD and USDC
-            $currencies = ['USD', 'USDC'];
-            foreach ($currencies as $currency) {
-                $existingWallet = $user->wallets()->where('currency', $currency)->first();
+            // $currencies = ['USD', 'USDC'];
+            // foreach ($currencies as $currency) {
+            //     $existingWallet = $user->wallets()->where('currency', $currency)->first();
 
-                if (!$existingWallet) {
-                    $walletResponse = $bridge->createWallet($user->bridge_customer_id, 'solana');
+            //     if (!$existingWallet) {
+            //         $walletResponse = $bridge->createWallet($user->bridge_customer_id, 'solana');
 
-                    if (!empty($walletResponse['address'])) {
-                        Wallet::create([
-                            'user_id' => $user->id,
-                            'wallet_address' => $walletResponse['address'],
-                            'currency' => $currency,
-                            'balance' => 0,
-                            'is_active' => true,
-                        ]);
-                    } else {
-                        throw new \Exception("Failed to create Bridge wallet for {$currency}.");
-                    }
-                }
-            }
+            //         if (!empty($walletResponse['address'])) {
+            //             Wallet::create([
+            //                 'user_id' => $user->id,
+            //                 'wallet_address' => $walletResponse['address'],
+            //                 'currency' => $currency,
+            //                 'balance' => 0,
+            //                 'is_active' => true,
+            //             ]);
+            //         } else {
+            //             throw new \Exception("Failed to create Bridge wallet for {$currency}.");
+            //         }
+            //     }
+            // }
 
             // Determine user type and fee
             $userType = $user->type ?? ($kycVerification->verification_type === 'kyb' ? 'business' : 'individual');

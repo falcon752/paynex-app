@@ -222,3 +222,32 @@ try {
 } catch (\Exception $e) {
     echo "Error: " . $e->getMessage();
 }
+
+
+
+
+
+
+
+
+GET WALLET
+
+use App\Models\User;
+use App\Services\BridgeService;
+
+// Fetch the user by ID (make sure the user has the correct customer ID)
+$user = \App\Models\User::find(40); // Replace with the correct user ID if needed
+
+// Check if the user has a Bridge customer ID (this is essential)
+if (!$user->bridge_customer_id) {
+    throw new Exception("User does not have a Bridge customer ID.");
+}
+
+// Initialize the BridgeService
+$bridgeService = new \App\Services\BridgeService();
+
+// Fetch the wallets for the customer using the correct customer ID
+$response = $bridgeService->getWallets($user->bridge_customer_id);
+
+// Display the response
+dd($response);

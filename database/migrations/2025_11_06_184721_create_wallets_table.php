@@ -11,10 +11,11 @@ return new class extends Migration
         Schema::create('wallets', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            $table->string('wallet_address')->unique(); // blockchain wallet address
-            $table->string('currency', 10)->default('USD');
-            $table->decimal('balance', 36, 18)->default(0); // high precision for crypto compatibility
-            $table->boolean('is_active')->default(true);
+
+            $table->string('bridge_wallet_id')->unique(); // like wallet_123
+            $table->string('chain')->default('solana');   // blockchains
+            $table->string('address')->unique();          // blockchain address
+
             $table->timestamps();
         });
     }
