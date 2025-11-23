@@ -22,6 +22,7 @@ use App\Http\Controllers\UserDashboardController;
 use App\Http\Controllers\ConversionController;
 use App\Http\Controllers\Admin\PlatformWithdrawalController;
 use App\Http\Controllers\KycLinkController;
+use App\Http\Controllers\InternalWebhookController;
 
 
 
@@ -37,6 +38,13 @@ use App\Http\Controllers\KycLinkController;
 | be assigned to the "web" middleware group. Make something great!
 |
 */
+
+
+
+
+Route::post('/internal/webhook/create-wallet', [InternalWebhookController::class, 'createWallet'])
+    ->name('internal.webhook.create-wallet');
+
 
 Route::get('/', [PagesController::class , 'home'])->name('home');
 Route::get('/about', [PagesController::class , 'about'])->name('about');

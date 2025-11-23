@@ -27,21 +27,32 @@
             <h3>USD Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($endorsementStatus === 'approved') <!-- Update here -->
+            @if($endorsementStatus === 'approved' && $hasWallet)
               <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
-            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+            @elseif($endorsementStatus === 'approved' && !$hasWallet)
+              <span class="amount">---</span>
+              <span class="status">KYC approved, wallet creation pending</span>
+            @elseif($endorsementStatus === 'pending')
               <span class="amount">---</span>
               <span class="status">Verification pending</span>
             @else
               <span class="amount">---</span>
-              <span class="status">Complete verification to own a wallet</span>
+              <span class="status">
+                @if(!$hasWallet)
+                  Complete verification or create wallet to see balances
+                @else
+                  Complete verification to own a wallet
+                @endif
+              </span>
             @endif
           </div>
           <div class="balance-action">
-            @if($endorsementStatus === 'approved') <!-- Update here -->
+            @if($endorsementStatus === 'approved' && $hasWallet)
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
-            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+            @elseif($endorsementStatus === 'approved' && !$hasWallet)
+              <button class="action-btn" disabled>Wallet Pending</button>
+            @elseif($endorsementStatus === 'pending')
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
@@ -57,21 +68,32 @@
             <h3>USDC Balance</h3>
           </div>
           <div class="balance-amount">
-            @if($endorsementStatus === 'approved') <!-- Update here -->
+            @if($endorsementStatus === 'approved' && $hasWallet)
               <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
-            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+            @elseif($endorsementStatus === 'approved' && !$hasWallet)
+              <span class="amount">---</span>
+              <span class="status">KYC approved, wallet creation pending</span>
+            @elseif($endorsementStatus === 'pending')
               <span class="amount">---</span>
               <span class="status">Verification pending</span>
             @else
               <span class="amount">---</span>
-              <span class="status">Complete verification to own a wallet</span>
+              <span class="status">
+                @if(!$hasWallet)
+                  Complete verification or create wallet to see balances
+                @else
+                  Complete verification to own a wallet
+                @endif
+              </span>
             @endif
           </div>
           <div class="balance-action">
-            @if($endorsementStatus === 'approved') <!-- Update here -->
+            @if($endorsementStatus === 'approved' && $hasWallet)
               <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
-            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+            @elseif($endorsementStatus === 'approved' && !$hasWallet)
+              <button class="action-btn" disabled>Wallet Pending</button>
+            @elseif($endorsementStatus === 'pending')
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
             @else
               <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
@@ -226,45 +248,44 @@
     <!-- Recent Transactions -->
     <div class="row">
       <div class="col-12">
-        <div class="transactions-section">
-          <div class="section-header">
-            <h3>Recent Transactions</h3>
-          </div>
-          <div class="transactions-table">
-            @if($bridgeKycLink && count($transactions) > 0)
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>From</th>
-                    <th>To</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @foreach($transactions as $tx)
-                    <tr>
-                      <td>{{ $tx->created_at->format('d M Y') }}</td>
-                      <td>{{ ucfirst($tx->type) }}</td>
-                      <td>{{ $tx->from_address ?? 'External' }}</td>
-                      <td>{{ $tx->to_address ?? $tx->wallet->currency }}</td>
-                      <td>{{ $tx->currency }} {{ number_format($tx->amount, 2) }}</td>
-                      <td>
-                        <span class="status-badge {{ $tx->status }}">{{ ucfirst($tx->status) }}</span>
-                        <span class="status-dot">•</span>
-                      </td>
-                    </tr>
-                  @endforeach
-                </tbody>
-              </table>
+        <div class="transactions-table">
+            @if($endorsementStatus === 'approved' && $hasWallet && count($transactions) > 0)
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($transactions as $tx)
+                        <tr>
+                            <td>{{ $tx->created_at->format('d M Y') }}</td>
+                            <td>{{ ucfirst($tx->type) }}</td>
+                            <td>{{ $tx->from_address ?? 'External' }}</td>
+                            <td>{{ $tx->to_address ?? $tx->wallet->currency }}</td>
+                            <td>{{ $tx->currency }} {{ number_format($tx->amount, 2) }}</td>
+                            <td>
+                                <span class="status-badge {{ $tx->status }}">{{ ucfirst($tx->status) }}</span>
+                                <span class="status-dot">•</span>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             @else
-              @if(!$bridgeKycLink)
-                <p class="text-center p-4">You haven't completed your KYC verification. Complete it now to start transacting.</p>
-              @endif
+                <p class="text-center p-4">
+                    @if(!$hasWallet)
+                        You don't have a wallet yet. Complete verification to create your wallet.
+                    @else
+                        No transactions found.
+                    @endif
+                </p>
             @endif
-          </div>
         </div>
       </div>
     </div>
