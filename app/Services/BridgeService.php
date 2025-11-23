@@ -216,7 +216,7 @@ class BridgeService
 
             // Send the request to create the wallet
             $response = Http::withHeaders($this->postHeaders())
-                ->post("{$this->baseUrl}/v0/customers/{$customerId}/wallets", $payload);
+                ->post("{$this->baseUrl}/customers/{$customerId}/wallets", $payload);
 
             // Check if the request was successful
             if ($response->successful()) {
@@ -243,7 +243,7 @@ class BridgeService
     {
         try {
             $response = Http::withHeaders($this->getHeaders())
-                ->get("{$this->baseUrl}/v0/customers/{$customerId}/wallets");
+                ->get("{$this->baseUrl}/customers/{$customerId}/wallets");
 
             if ($response->successful()) {
                 return $response->json(); // Return wallet data as array
