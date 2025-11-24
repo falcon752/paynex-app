@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Auth;
@@ -11,7 +10,7 @@ class UserDashboardController extends Controller
     {
         $user = Auth::user();
         $bridgeKycLink = null;
-        $endorsementStatus = 'not_approved'; // Default value
+        $endorsementStatus = 'not_approved'; // Default
 
         $hasWallet = false;
         $usdWallet = null;
@@ -22,7 +21,7 @@ class UserDashboardController extends Controller
             $bridge = new BridgeService();
             $kycData = $bridge->checkKycStatus($user->bridge_customer_id);
 
-            $endorsementStatus = $kycData['base_endorsement']; // base endorsement
+            $endorsementStatus = $kycData['base_endorsement'];
             $bridgeKycLink = $kycData['raw']['kyc_link'] ?? null;
 
             // Only fetch wallets if KYC is approved
@@ -32,8 +31,12 @@ class UserDashboardController extends Controller
 
                 $hasWallet = $usdWallet || $usdcWallet;
 
-                if ($usdWallet) $transactions = $transactions->merge($usdWallet->transactions);
-                if ($usdcWallet) $transactions = $transactions->merge($usdcWallet->transactions);
+                if ($usdWallet) {
+                    $transactions = $transactions->merge($usdWallet->transactions ?? []);
+                }
+                if ($usdcWallet) {
+                    $transactions = $transactions->merge($usdcWallet->transactions ?? []);
+                }
                 $transactions = $transactions->sortByDesc('created_at');
             }
         }

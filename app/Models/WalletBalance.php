@@ -14,11 +14,15 @@ class WalletBalance extends Model
         'blockchain_wallet_id',
         'currency',
         'balance',
+        'chain',
+        'contract_address',
+        'raw_data',
     ];
 
-    /**
-     * The blockchain wallet this balance belongs to
-     */
+    protected $casts = [
+        'raw_data' => 'array',
+    ];
+
     public function blockchainWallet()
     {
         return $this->belongsTo(BlockchainWallet::class);

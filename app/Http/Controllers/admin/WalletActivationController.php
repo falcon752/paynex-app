@@ -5,17 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use App\Http\Controllers\InternalWebhookController;
 
 class WalletActivationController extends Controller
 {
+    /**
+     * Show eligible users for wallet activation
+     */
     public function index()
     {
         if (!Auth::guard('admin')->check()) {
             return redirect()->route('admin-login');
         }
 
-        // Fetch users with bridge_customer_id, approved endorsement, and no wallets
         $eligibleUsers = User::whereNotNull('bridge_customer_id')
             ->where('endorsement_status', 'approved')
             ->withCount('blockchainWallets')
@@ -28,136 +29,90 @@ class WalletActivationController extends Controller
         ]);
     }
 
-public function activate($userId)
-{
-    if (!Auth::guard('admin')->check()) {
-        return redirect()->route('admin-login');
-    }
-
-    $user = \App\Models\User::find($userId);
-    if (!$user) {
-        return back()->with('error', 'User not found.');
-    }
-
-    $bridge = new \App\Services\BridgeService();
-
-    // Ensure user is approved
-    if ($user->endorsement_status !== 'approved') {
-        return back()->with('error', 'User endorsement not approved.');
-    }
-
-    // Fetch all wallets from Bridge
-    $allWallets = $bridge->getWallets($user->bridge_customer_id);
-    $allWalletsData = $allWallets['data'] ?? [];
-
-    // Create wallet if user has none locally
-    if (!$user->blockchainWallets()->exists()) {
-        $walletData = $bridge->createWallet($user->bridge_customer_id);
-
-        if (!$walletData || !isset($walletData['id'], $walletData['address'])) {
-            \Log::error('Wallet creation failed', [
-                'user_id' => $user->id,
-                'response' => $walletData
-            ]);
-            return back()->with('error', 'Bridge wallet creation failed.');
+    /**
+     * Sync all Bridge wallets (existing and new) to local DB
+     */
+    public function storeBridgeWallets($userId)
+    {
+        if (!Auth::guard('admin')->check()) {
+            return redirect()->route('admin-login');
         }
 
-        $allWalletsData[] = $walletData;
-        \Log::info('New wallet created for user', ['user_id' => $user->id, 'wallet_id' => $walletData['id']]);
-    }
+        $user = User::find($userId);
+        if (!$user) {
+            return back()->with('error', 'User not found.');
+        }
 
-    // Loop through all wallets and save/update locally
-    foreach ($allWalletsData as $walletData) {
-        $blockchainWallet = \App\Models\BlockchainWallet::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'bridge_wallet_id' => $walletData['id'],
-            ],
-            [
-                'chain' => $walletData['chain'] ?? 'solana',
-                'address' => $walletData['address'],
-            ]
-        );
+        $bridge = new \App\Services\BridgeService();
 
-        \Log::info('Saved/updated wallet', [
-            'user_id' => $user->id,
-            'wallet_id' => $blockchainWallet->bridge_wallet_id,
-            'address' => $blockchainWallet->address,
-        ]);
+        // Fetch all wallets from Bridge
+        $allWallets = $bridge->getWallets($user->bridge_customer_id);
+        $allWalletsData = $allWallets['data'] ?? [];
 
-        // Save/update all balances for this wallet
-        foreach ($walletData['balances'] ?? [] as $balance) {
-            $walletBalance = \App\Models\WalletBalance::updateOrCreate(
+        // Create a new wallet if user has none locally and is approved
+        if (!$user->blockchainWallets()->exists() && $user->endorsement_status === 'approved') {
+            $newWallet = $bridge->createWallet($user->bridge_customer_id);
+
+            if ($newWallet && isset($newWallet['id'], $newWallet['address'])) {
+                $allWalletsData[] = $newWallet;
+                \Log::info('Created new Bridge wallet for user', [
+                    'user_id' => $user->id,
+                    'wallet_id' => $newWallet['id']
+                ]);
+            }
+        }
+
+        // Save/update all wallets and balances locally
+        foreach ($allWalletsData as $walletData) {
+            $blockchainWallet = \App\Models\BlockchainWallet::updateOrCreate(
                 [
-                    'blockchain_wallet_id' => $blockchainWallet->id,
-                    'currency' => $balance['currency'],
+                    'user_id' => $user->id,
+                    'bridge_wallet_id' => $walletData['id'],
                 ],
                 [
-                    'balance' => $balance['balance'],
+                    'customer_id' => $walletData['customer_id'] ?? null,
+                    'chain' => $walletData['chain'] ?? 'solana',
+                    'address' => $walletData['address'] ?? null,
+                    'tags' => $walletData['tags'] ?? [],
+                    'bridge_created_at' => $walletData['created_at'] ?? null,
+                    'bridge_updated_at' => $walletData['updated_at'] ?? null,
+                    'raw_data' => $walletData,
                 ]
             );
 
-            \Log::info('Saved/updated wallet balance', [
-                'wallet_id' => $blockchainWallet->bridge_wallet_id,
-                'currency' => $walletBalance->currency,
-                'balance' => $walletBalance->balance,
-            ]);
+            foreach ($walletData['balances'] ?? [] as $balance) {
+                \App\Models\WalletBalance::updateOrCreate(
+                    [
+                        'blockchain_wallet_id' => $blockchainWallet->id,
+                        'currency' => $balance['currency'],
+                    ],
+                    [
+                        'balance' => $balance['balance'] ?? 0,
+                        'chain' => $balance['chain'] ?? $walletData['chain'] ?? 'solana',
+                        'contract_address' => $balance['contract_address'] ?? null,
+                        'raw_data' => $balance,
+                    ]
+                );
+            }
         }
+
+        return back()->with('success', 'All Bridge wallets and balances stored/updated locally.');
     }
 
-    return back()->with('success', 'Wallet(s) created/updated successfully.');
-}
 
-public function syncWallets($userId)
-{
-    if (!Auth::guard('admin')->check()) {
-        return redirect()->route('admin-login');
+    /**
+     * Activate a wallet (alias to storeBridgeWallets)
+     */
+    public function activate($userId)
+    {
+        return $this->storeBridgeWallets($userId);
     }
 
-    $user = \App\Models\User::find($userId);
-    if (!$user) {
-        return back()->with('error', 'User not found.');
+    /**
+     * Sync existing Bridge wallets (alias to storeBridgeWallets)
+     */
+    public function syncWallets($userId)
+    {
+        return $this->storeBridgeWallets($userId);
     }
-
-    $bridge = new \App\Services\BridgeService();
-
-    // Fetch all wallets from Bridge
-    $allWallets = $bridge->getWallets($user->bridge_customer_id);
-    $allWalletsData = $allWallets['data'] ?? [];
-
-    if (empty($allWalletsData)) {
-        return back()->with('info', 'No wallets found on Bridge for this user.');
-    }
-
-    foreach ($allWalletsData as $walletData) {
-        // Save/update wallet locally
-        $blockchainWallet = \App\Models\BlockchainWallet::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'bridge_wallet_id' => $walletData['id'],
-            ],
-            [
-                'chain' => $walletData['chain'] ?? 'solana',
-                'address' => $walletData['address'],
-            ]
-        );
-
-        // Save/update balances
-        foreach ($walletData['balances'] ?? [] as $balance) {
-            \App\Models\WalletBalance::updateOrCreate(
-                [
-                    'blockchain_wallet_id' => $blockchainWallet->id,
-                    'currency' => $balance['currency'],
-                ],
-                [
-                    'balance' => $balance['balance'],
-                ]
-            );
-        }
-    }
-
-    return back()->with('success', 'All existing Bridge wallets synced to local DB.');
-}
-
-
 }

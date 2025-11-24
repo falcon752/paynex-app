@@ -12,12 +12,12 @@ return new class extends Migration
             $table->id();
             $table->foreignId('blockchain_wallet_id')->constrained()->onDelete('cascade');
 
-            $table->string('asset'); 
+            $table->string('currency'); 
             $table->decimal('balance', 18, 8)->default(0);
 
             $table->timestamps();
 
-            $table->unique(['blockchain_wallet_id', 'asset']);
+            $table->unique(['blockchain_wallet_id', 'currency']);
         });
     }
 

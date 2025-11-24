@@ -69,7 +69,7 @@
           </div>
           <div class="balance-amount">
             @if($endorsementStatus === 'approved' && $hasWallet)
-              <span class="amount">{{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
+              <span class="amount">${{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
               <span class="status">Available</span>
             @elseif($endorsementStatus === 'approved' && !$hasWallet)
               <span class="amount">---</span>

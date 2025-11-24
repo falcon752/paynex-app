@@ -12,7 +12,22 @@ class BlockchainWallet extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'bridge_wallet_id', 'chain', 'address',
+        'user_id',
+        'bridge_wallet_id',
+        'customer_id',
+        'chain',
+        'address',
+        'tags',
+        'bridge_created_at',
+        'bridge_updated_at',
+        'raw_data',
+    ];
+
+    protected $casts = [
+        'tags' => 'array',
+        'raw_data' => 'array',
+        'bridge_created_at' => 'datetime',
+        'bridge_updated_at' => 'datetime',
     ];
 
     public function user()
