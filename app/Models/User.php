@@ -9,6 +9,7 @@ use Laravel\Sanctum\HasApiTokens;
 use App\Models\BlockchainWallet;
 use App\Models\WalletBalance;
 use App\Models\Transaction;
+use App\Models\VirtualAccount;
 use Illuminate\Support\Str;
 
 class User extends Authenticatable
@@ -72,6 +73,14 @@ class User extends Authenticatable
                     ->with(['balances' => fn($q) => $q->where('currency', $currency)])
                     ->first();
     }
+
+
+    // Relation: all virtual accounts for this user
+    public function virtualAccounts()
+    {
+        return $this->hasMany(VirtualAccount::class);
+    }
+
 
     /**
      * Get all transactions across all wallets

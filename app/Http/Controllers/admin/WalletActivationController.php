@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use App\Services\BridgeService;
+use App\Models\BlockchainWallet;
+use App\Models\WalletBalance;
 
 class WalletActivationController extends Controller
 {
@@ -30,7 +33,7 @@ class WalletActivationController extends Controller
     }
 
     /**
-     * Sync all Bridge wallets (existing and new) to local DB
+     * Sync all Bridge wallets (existing and new) to local DB, and create virtual accounts
      */
     public function storeBridgeWallets($userId)
     {
@@ -43,7 +46,7 @@ class WalletActivationController extends Controller
             return back()->with('error', 'User not found.');
         }
 
-        $bridge = new \App\Services\BridgeService();
+        $bridge = new BridgeService();
 
         // Fetch all wallets from Bridge
         $allWallets = $bridge->getWallets($user->bridge_customer_id);
@@ -55,16 +58,25 @@ class WalletActivationController extends Controller
 
             if ($newWallet && isset($newWallet['id'], $newWallet['address'])) {
                 $allWalletsData[] = $newWallet;
-                \Log::info('Created new Bridge wallet for user', [
+
+                // Create a USD virtual account automatically for this wallet
+                $virtualAccount = $bridge->createVirtualAccount(
+                    $user->bridge_customer_id,
+                    'usd', 
+                    $newWallet['address']
+                );
+
+                \Log::info('Created new Bridge wallet and virtual account for user', [
                     'user_id' => $user->id,
-                    'wallet_id' => $newWallet['id']
+                    'wallet_id' => $newWallet['id'],
+                    'virtual_account_id' => $virtualAccount['id'] ?? null,
                 ]);
             }
         }
 
         // Save/update all wallets and balances locally
         foreach ($allWalletsData as $walletData) {
-            $blockchainWallet = \App\Models\BlockchainWallet::updateOrCreate(
+            $blockchainWallet = BlockchainWallet::updateOrCreate(
                 [
                     'user_id' => $user->id,
                     'bridge_wallet_id' => $walletData['id'],
@@ -81,7 +93,7 @@ class WalletActivationController extends Controller
             );
 
             foreach ($walletData['balances'] ?? [] as $balance) {
-                \App\Models\WalletBalance::updateOrCreate(
+                WalletBalance::updateOrCreate(
                     [
                         'blockchain_wallet_id' => $blockchainWallet->id,
                         'currency' => $balance['currency'],
@@ -96,9 +108,8 @@ class WalletActivationController extends Controller
             }
         }
 
-        return back()->with('success', 'All Bridge wallets and balances stored/updated locally.');
+        return back()->with('success', 'All Bridge wallets, virtual accounts, and balances stored/updated locally.');
     }
-
 
     /**
      * Activate a wallet (alias to storeBridgeWallets)

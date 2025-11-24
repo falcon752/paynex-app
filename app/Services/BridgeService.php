@@ -148,41 +148,39 @@ class BridgeService
     /**
      * Check KYC & Base Endorsement Status
      */
-public function checkKycStatus(string $customerId): array
-{
-    $customer = $this->getCustomer($customerId);
+    public function checkKycStatus(string $customerId): array
+    {
+        $customer = $this->getCustomer($customerId);
 
-    if (!$customer || !isset($customer['endorsements'])) {
+        if (!$customer || !isset($customer['endorsements'])) {
+            return [
+                'kyc_status' => $customer['kyc_status'] ?? 'not_started',
+                'base_endorsement' => 'not_approved',
+                'raw' => $customer,
+            ];
+        }
+
+        $base = collect($customer['endorsements'])
+            ->firstWhere('name', 'base');
+
         return [
             'kyc_status' => $customer['kyc_status'] ?? 'not_started',
-            'base_endorsement' => 'not_approved',
+            'base_endorsement' => $base['status'] ?? 'not_approved',
             'raw' => $customer,
         ];
     }
 
-    $base = collect($customer['endorsements'])
-        ->firstWhere('name', 'base');
-
-    return [
-        'kyc_status' => $customer['kyc_status'] ?? 'not_started',
-        'base_endorsement' => $base['status'] ?? 'not_approved',
-        'raw' => $customer,
-    ];
-}
-
-
     /**
      * Update a User record in DB with latest KYC & endorsement status
      */
-public function updateUserStatusInDb(User $user): void
-{
-    $status = $this->checkKycStatus($user->bridge_customer_id);
+    public function updateUserStatusInDb(User $user): void
+    {
+        $status = $this->checkKycStatus($user->bridge_customer_id);
 
-    $user->kyc_status = $status['kyc_status'];
-    $user->endorsement_status = $status['base_endorsement'];
-    $user->save();
-}
-
+        $user->kyc_status = $status['kyc_status'];
+        $user->endorsement_status = $status['base_endorsement'];
+        $user->save();
+    }
 
     /**
      * Create wallet for a verified Bridge customer
@@ -236,6 +234,60 @@ public function updateUserStatusInDb(User $user): void
             Log::error('Bridge getWallets exception', [
                 'customer_id' => $customerId,
                 'error' => $e->getMessage()
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Create a virtual account for a Bridge customer
+     *
+     * @param string $customerId
+     * @param string $currency USD, EUR, etc.
+     * @param string $walletAddress The bridge wallet address to receive stablecoins
+     * @param float|null $developerFee Optional fee percent (e.g., 1.0)
+     * @return array|null
+     */
+    public function createVirtualAccount(
+        string $customerId,
+        string $currency,
+        string $walletAddress,
+        ?float $developerFee = 0.0
+    ): ?array {
+        $payload = [
+            'source' => [
+                'currency' => strtolower($currency)
+            ],
+            'destination' => [
+                'payment_rail' => 'ethereum',
+                'currency' => 'usdc',
+                'address' => $walletAddress
+            ],
+        ];
+
+        if ($developerFee > 0) {
+            $payload['developer_fee_percent'] = (string)$developerFee;
+        }
+
+        try {
+            $response = Http::withHeaders($this->postHeaders())
+                ->post("{$this->baseUrl}/customers/{$customerId}/virtual_accounts", $payload);
+
+            if ($response->successful()) {
+                return $response->json();
+            }
+
+            Log::error('Bridge createVirtualAccount failed', [
+                'customer_id' => $customerId,
+                'payload' => $payload,
+                'response' => $response->body(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Bridge createVirtualAccount exception', [
+                'customer_id' => $customerId,
+                'payload' => $payload,
+                'error' => $e->getMessage(),
             ]);
         }
 
