@@ -69,6 +69,11 @@
                             </a>
                         </li>
                         <li class="slide">
+                            <a href="{{ route('admin.wallet.activation.index') }}" class="side-menu__item">
+                                <i class="uil uil-credit-card-search w-6 h-6 side-menu__icon"></i>
+                                <span class="side-menu__label">Wallet Activation</span>
+                            </a>
+                        <li class="slide">
                             <a href="{{route('admin-logout')}}" class="side-menu__item">
                                 <i class="uil uil-power w-6 h-6 side-menu__icon"></i>
                                 <span class="side-menu__label">Log Out </span>

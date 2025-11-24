@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
+use App\Models\User;
 
 class BridgeService
 {
@@ -18,7 +19,7 @@ class BridgeService
     }
 
     /**
-     * Headers for POST requests (create customer / KYC link)
+     * Headers for POST requests
      */
     protected function postHeaders(): array
     {
@@ -30,7 +31,7 @@ class BridgeService
     }
 
     /**
-     * Headers for GET requests (fetch customer / KYC status)
+     * Headers for GET requests
      */
     protected function getHeaders(): array
     {
@@ -106,7 +107,7 @@ class BridgeService
                 'tos_link' => $data['tos_link'] ?? null,
                 'kyc_status' => $data['kyc_status'] ?? null,
                 'tos_status' => $data['tos_status'] ?? null,
-                'raw' => $data, // raw response including customer_id
+                'raw' => $data,
             ];
         } catch (\Exception $e) {
             Log::error('Bridge getOrCreateKycLink exception', [
@@ -145,121 +146,99 @@ class BridgeService
     }
 
     /**
-     * Check KYC status for a customer (using customer ID)
-     * Returns array with:
-     *   - kyc_status: approved / pending / not_started
-     *   - base_endorsement: approved / not_approved / not_found
+     * Check KYC & Base Endorsement Status
      */
-    public function checkKycStatus(string $customerId): array
-    {
-        $customer = $this->getCustomer($customerId);
+public function checkKycStatus(string $customerId): array
+{
+    $customer = $this->getCustomer($customerId);
 
-        if (!$customer) {
-            return [
-                'kyc_status' => 'not_found',
-                'base_endorsement' => 'not_found',
-                'raw' => null,
-            ];
-        }
-
-        $kycStatus = $customer['kyc_status'] ?? 'not_started';
-
-        $baseEndorsement = collect($customer['endorsements'] ?? [])
-            ->where('name', 'base')
-            ->first()['status'] ?? 'not_approved';
-
+    if (!$customer || !isset($customer['endorsements'])) {
         return [
-            'kyc_status' => $kycStatus,
-            'base_endorsement' => $baseEndorsement,
+            'kyc_status' => $customer['kyc_status'] ?? 'not_started',
+            'base_endorsement' => 'not_approved',
             'raw' => $customer,
         ];
     }
 
+    $base = collect($customer['endorsements'])
+        ->firstWhere('name', 'base');
+
+    return [
+        'kyc_status' => $customer['kyc_status'] ?? 'not_started',
+        'base_endorsement' => $base['status'] ?? 'not_approved',
+        'raw' => $customer,
+    ];
+}
+
+
     /**
-     * Fetch KYC status by KYC link ID (optional)
+     * Update a User record in DB with latest KYC & endorsement status
      */
-    public function getKycStatusByLink(string $kycLinkId): ?array
+public function updateUserStatusInDb(User $user): void
+{
+    $status = $this->checkKycStatus($user->bridge_customer_id);
+
+    $user->kyc_status = $status['kyc_status'];
+    $user->endorsement_status = $status['base_endorsement'];
+    $user->save();
+}
+
+
+    /**
+     * Create wallet for a verified Bridge customer
+     */
+    public function createWallet(string $customerId, string $chain = 'solana'): ?array
     {
         try {
-            $response = Http::withHeaders($this->getHeaders())
-                ->get("{$this->baseUrl}/kyc_links/{$kycLinkId}");
+            $response = Http::withHeaders($this->postHeaders())
+                ->post("{$this->baseUrl}/customers/{$customerId}/wallets", [
+                    'chain' => $chain
+                ]);
 
             if ($response->successful()) {
                 return $response->json();
             }
 
-            Log::error('Bridge getKycStatus failed', [
-                'kyc_link_id' => $kycLinkId,
+            Log::error('Bridge createWallet failed', [
+                'customer_id' => $customerId,
                 'response' => $response->body(),
             ]);
+
         } catch (\Exception $e) {
-            Log::error('Bridge getKycStatus exception', [
-                'kyc_link_id' => $kycLinkId,
-                'message' => $e->getMessage(),
+            Log::error('Bridge createWallet exception', [
+                'customer_id' => $customerId,
+                'error' => $e->getMessage(),
             ]);
         }
 
         return null;
     }
 
-
-        /**
-     * Create a wallet for a verified Bridge customer
+    /**
+     * Fetch all wallets for a customer
      */
-public function createWallet(string $customerId, string $chain = 'solana'): ?array
-{
-    try {
-        $response = Http::withHeaders($this->postHeaders())
-            ->post("{$this->baseUrl}/customers/{$customerId}/wallets", [
-                'chain' => $chain
+    public function getWallets(string $customerId): ?array
+    {
+        try {
+            $response = Http::withHeaders($this->getHeaders())
+                ->get("{$this->baseUrl}/customers/{$customerId}/wallets");
+
+            if ($response->successful()) {
+                return $response->json();
+            }
+
+            Log::error('Bridge getWallets failed', [
+                'customer_id' => $customerId,
+                'response' => $response->body(),
             ]);
 
-        if ($response->successful()) {
-            return $response->json();
+        } catch (\Exception $e) {
+            Log::error('Bridge getWallets exception', [
+                'customer_id' => $customerId,
+                'error' => $e->getMessage()
+            ]);
         }
 
-        Log::error('Bridge createWallet failed', [
-            'customer_id' => $customerId,
-            'response' => $response->body(),
-        ]);
-
-    } catch (\Exception $e) {
-        Log::error('Bridge createWallet exception', [
-            'customer_id' => $customerId,
-            'error' => $e->getMessage(),
-        ]);
+        return null;
     }
-
-    return null;
-}
-
-
-
-/**
- * Fetch all wallets for a customer
- */
-public function getWallets(string $customerId): ?array
-{
-    try {
-        $response = Http::withHeaders($this->getHeaders())
-            ->get("{$this->baseUrl}/customers/{$customerId}/wallets");
-
-        if ($response->successful()) {
-            return $response->json();
-        }
-
-        Log::error('Bridge getWallets failed', [
-            'customer_id' => $customerId,
-            'response' => $response->body(),
-        ]);
-
-    } catch (\Exception $e) {
-        Log::error('Bridge getWallets exception', [
-            'customer_id' => $customerId,
-            'error' => $e->getMessage()
-        ]);
-    }
-
-    return null;
-}
 }

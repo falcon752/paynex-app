@@ -23,6 +23,7 @@ use App\Http\Controllers\ConversionController;
 use App\Http\Controllers\Admin\PlatformWithdrawalController;
 use App\Http\Controllers\KycLinkController;
 use App\Http\Controllers\InternalWebhookController;
+use App\Http\Controllers\admin\WalletActivationController;
 
 
 
@@ -127,6 +128,13 @@ Route::prefix('admin')->group(function () {
             Route::put('/{id}', [UserManagementController::class, 'update'])->name('update');
             Route::post('/bulk-action', [UserManagementController::class, 'bulkAction'])->name('bulk-action');
         });
+
+
+        Route::get('wallet-activation', [WalletActivationController::class, 'index'])
+            ->name('admin.wallet.activation.index');
+
+        Route::post('wallet-activation/{userId}/activate', [WalletActivationController::class, 'activate'])
+            ->name('admin.wallet.activation.activate');
         
         // KYC Management Routes
         Route::prefix('kyc')->name('admin.kyc.')->group(function () {
