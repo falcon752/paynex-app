@@ -14,23 +14,31 @@ class WalletActivationController extends Controller
     /**
      * Show eligible users for wallet activation
      */
-    public function index()
-    {
-        if (!Auth::guard('admin')->check()) {
-            return redirect()->route('admin-login');
-        }
-
-        $eligibleUsers = User::whereNotNull('bridge_customer_id')
-            ->where('endorsement_status', 'approved')
-            ->withCount('blockchainWallets')
-            ->having('blockchain_wallets_count', '=', 0)
-            ->orderBy('created_at', 'desc')
-            ->get();
-
-        return view('admin.wallet-activation.index', [
-            'users' => $eligibleUsers
-        ]);
+public function index()
+{
+    if (!Auth::guard('admin')->check()) {
+        return redirect()->route('admin-login');
     }
+
+    // Users who NEED wallet activation
+    $eligibleUsers = User::whereNotNull('bridge_customer_id')
+        ->where('endorsement_status', 'approved')
+        ->withCount('blockchainWallets')
+        ->having('blockchain_wallets_count', '=', 0)
+        ->orderBy('created_at', 'desc')
+        ->get();
+
+    // Users who ALREADY HAVE wallets
+    $usersWithWallets = User::whereHas('blockchainWallets')
+        ->withCount('blockchainWallets')
+        ->orderBy('created_at', 'desc')
+        ->get();
+
+    return view('admin.wallet-activation.index', [
+        'users' => $eligibleUsers,
+        'usersWithWallets' => $usersWithWallets
+    ]);
+}
 
     /**
      * Sync all Bridge wallets (existing and new) to local DB, and create virtual accounts
@@ -116,7 +124,7 @@ class WalletActivationController extends Controller
                     ['bridge_virtual_account_id' => $va['id']],
                     [
                         'user_id' => $user->id,
-                        'currency' => $va['destination']['currency'] ?? 'usdc',
+                        'currency' => $va['source_deposit_instructions']['currency'] ?? 'usd',
                         'status' => $va['status'] ?? 'activated',
                         'balance' => $va['balance'] ?? 0,
                         'source_deposit_instructions' => $va['source_deposit_instructions'] ?? null,

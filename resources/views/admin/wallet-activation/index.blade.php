@@ -72,6 +72,61 @@
             </div>
         </div>
 
+        {{-- Deactivate Wallets Section --}}
+<div class="card custom-card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Users With Active Wallets</h5>
+    </div>
+
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Base Endorsement</th>
+                        <th>Wallets</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($usersWithWallets as $user)
+                        <tr>
+                            <td>{{ $user->name }}</td>
+                            <td>{{ $user->email }}</td>
+                            <td>
+                                <span class="badge {{ $user->base_endorsement === 'approved' ? 'bg-success' : 'bg-warning' }}">
+                                    {{ ucfirst($user->base_endorsement) }}
+                                </span>
+                            </td>
+                            <td>{{ $user->wallet_count }}</td>
+                            <td>
+                                <form method="POST" action="#">
+                                    @csrf
+                                    <button type="button" class="btn btn-sm btn-danger">
+                                        Deactivate Wallets
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="text-center py-4">
+                                <div class="text-muted">
+                                    <i class="ri-lock-line fs-48 mb-3 d-block"></i>
+                                    No users with active wallets
+                                </div>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
     </div>
 </div>
 @endsection
