@@ -14,7 +14,7 @@ class VirtualAccount extends Model
         'bridge_virtual_account_id',
         'currency',
         'status',
-        'balance',
+        // 'balance',
         'source_deposit_instructions',
         'destination',
         'developer_fee_percent',
@@ -25,7 +25,7 @@ class VirtualAccount extends Model
         'source_deposit_instructions' => 'array',
         'destination' => 'array',
         'raw_data' => 'array',
-        'balance' => 'decimal:8',
+        // 'balance' => 'decimal:8',
         'developer_fee_percent' => 'decimal:2',
     ];
 

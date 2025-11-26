@@ -249,48 +249,87 @@ class BridgeService
      * @param float|null $developerFee Optional fee percent (e.g., 1.0)
      * @return array|null
      */
-    public function createVirtualAccount(
-        string $customerId,
-        string $currency,
-        string $walletAddress,
-        ?float $developerFee = 0.0
-    ): ?array {
-        $payload = [
-            'source' => [
-                'currency' => strtolower($currency)
-            ],
-            'destination' => [
-                'payment_rail' => 'ethereum',
-                'currency' => 'usdc',
-                'address' => $walletAddress
-            ],
-        ];
+public function createVirtualAccount(
+    string $customerId,
+    string $currency,
+    string $walletAddress,
+    ?float $developerFee = 0.0
+): ?array {
+    $payload = [
+        'source' => [
+            'currency' => 'usd' // force USD deposit
+        ],
+        'destination' => [
+            'payment_rail' => 'solana',
+            'currency' => 'usdc', // destination stablecoin
+            'address' => $walletAddress
+        ],
+    ];
 
-        if ($developerFee > 0) {
-            $payload['developer_fee_percent'] = (string)$developerFee;
+    if ($developerFee > 0) {
+        $payload['developer_fee_percent'] = (string)$developerFee;
+    }
+
+    try {
+        $response = Http::withHeaders($this->postHeaders())
+            ->post("{$this->baseUrl}/customers/{$customerId}/virtual_accounts", $payload);
+
+        // Log response for debugging without terminating execution
+        Log::debug('Bridge createVirtualAccount response', [
+            'status' => $response->status(),
+            'successful' => $response->successful(),
+            'body' => $response->body(),
+            'payload_sent' => $payload
+        ]);
+
+        if ($response->successful()) {
+            return $response->json();
         }
 
-        try {
-            $response = Http::withHeaders($this->postHeaders())
-                ->post("{$this->baseUrl}/customers/{$customerId}/virtual_accounts", $payload);
-
-            if ($response->successful()) {
-                return $response->json();
-            }
-
-            Log::error('Bridge createVirtualAccount failed', [
-                'customer_id' => $customerId,
-                'payload' => $payload,
-                'response' => $response->body(),
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Bridge createVirtualAccount exception', [
-                'customer_id' => $customerId,
-                'payload' => $payload,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
+        Log::error('Bridge createVirtualAccount failed', [
+            'customer_id' => $customerId,
+            'payload' => $payload,
+            'response' => $response->body(),
+        ]);
+    } catch (\Exception $e) {
+        Log::error('Bridge createVirtualAccount exception', [
+            'customer_id' => $customerId,
+            'payload' => $payload,
+            'error' => $e->getMessage(),
+        ]);
         return null;
     }
+
+    return null;
+}
+
+
+
+    /**
+ * Fetch all virtual accounts for a customer
+ */
+public function getVirtualAccounts(string $customerId): ?array
+{
+    try {
+        $response = Http::withHeaders($this->getHeaders())
+            ->get("{$this->baseUrl}/customers/{$customerId}/virtual_accounts");
+
+        if ($response->successful()) {
+            return $response->json();
+        }
+
+        Log::error('Bridge getVirtualAccounts failed', [
+            'customer_id' => $customerId,
+            'response' => $response->body(),
+        ]);
+    } catch (\Exception $e) {
+        Log::error('Bridge getVirtualAccounts exception', [
+            'customer_id' => $customerId,
+            'error' => $e->getMessage(),
+        ]);
+    }
+
+    return null;
+}
+
 }

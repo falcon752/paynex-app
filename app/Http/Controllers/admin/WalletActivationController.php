@@ -48,33 +48,20 @@ class WalletActivationController extends Controller
 
         $bridge = new BridgeService();
 
-        // Fetch all wallets from Bridge
+        // 1. Fetch all wallets
         $allWallets = $bridge->getWallets($user->bridge_customer_id);
         $allWalletsData = $allWallets['data'] ?? [];
 
-        // Create a new wallet if user has none locally and is approved
+        // 2. If no wallet locally, create one
         if (!$user->blockchainWallets()->exists() && $user->endorsement_status === 'approved') {
             $newWallet = $bridge->createWallet($user->bridge_customer_id);
 
             if ($newWallet && isset($newWallet['id'], $newWallet['address'])) {
                 $allWalletsData[] = $newWallet;
-
-                // Create a USD virtual account automatically for this wallet
-                $virtualAccount = $bridge->createVirtualAccount(
-                    $user->bridge_customer_id,
-                    'usd', 
-                    $newWallet['address']
-                );
-
-                \Log::info('Created new Bridge wallet and virtual account for user', [
-                    'user_id' => $user->id,
-                    'wallet_id' => $newWallet['id'],
-                    'virtual_account_id' => $virtualAccount['id'] ?? null,
-                ]);
             }
         }
 
-        // Save/update all wallets and balances locally
+        // 3. Sync wallets and balances
         foreach ($allWalletsData as $walletData) {
             $blockchainWallet = BlockchainWallet::updateOrCreate(
                 [
@@ -106,10 +93,44 @@ class WalletActivationController extends Controller
                     ]
                 );
             }
+
+            // 4. Fetch existing virtual accounts for this wallet
+            $virtualAccounts = $bridge->getVirtualAccounts($user->bridge_customer_id);
+            $virtualAccountsData = $virtualAccounts['data'] ?? [];
+
+            // 5. If no virtual account exists, create one
+            if (empty($virtualAccountsData) && isset($walletData['address'])) {
+                $newVirtualAccount = $bridge->createVirtualAccount(
+                    $user->bridge_customer_id,
+                    'usd',
+                    $walletData['address']
+                );
+                if ($newVirtualAccount) {
+                    $virtualAccountsData[] = $newVirtualAccount;
+                }
+            }
+
+            // 6. Sync virtual accounts to local DB
+            foreach ($virtualAccountsData as $va) {
+                \App\Models\VirtualAccount::updateOrCreate(
+                    ['bridge_virtual_account_id' => $va['id']],
+                    [
+                        'user_id' => $user->id,
+                        'currency' => $va['destination']['currency'] ?? 'usdc',
+                        'status' => $va['status'] ?? 'activated',
+                        'balance' => $va['balance'] ?? 0,
+                        'source_deposit_instructions' => $va['source_deposit_instructions'] ?? null,
+                        'destination' => $va['destination'] ?? null,
+                        'developer_fee_percent' => $va['developer_fee_percent'] ?? 0,
+                        'raw_data' => $va,
+                    ]
+                );
+            }
         }
 
-        return back()->with('success', 'All Bridge wallets, virtual accounts, and balances stored/updated locally.');
+        return back()->with('success', 'Wallets and virtual accounts synced successfully.');
     }
+
 
     /**
      * Activate a wallet (alias to storeBridgeWallets)

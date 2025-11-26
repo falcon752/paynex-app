@@ -8,7 +8,7 @@ use App\Services\BridgeService;
 // ----------------------------
 // CONFIGURE USER ID
 // ----------------------------
-$userId = 42; // change to test another user
+$userId = 27; // change to test another user
 
 // ----------------------------
 // FETCH USER
