@@ -18,106 +18,81 @@
       </div>
     </div>
 
-    <!-- Balance Cards -->
-    <div class="row g-4 mb-4">
-      <!-- USD Balance -->
-      <div class="col-lg-6 col-md-6">
-        <div class="balance-card">
-          <div class="balance-header">
-            <h3>USD Balance</h3>
-          </div>
-          <div class="balance-amount">
-            @if($endorsementStatus === 'approved' && $hasWallet)
-              <span class="amount">${{ number_format(optional($usdWallet)->balance ?? 0, 2) }}</span>
-              <span class="status">Available</span>
-            @elseif($endorsementStatus === 'approved' && !$hasWallet)
-              <span class="amount">---</span>
-              <span class="status">KYC approved, wallet creation pending</span>
-            @elseif($endorsementStatus === 'pending')
-              <span class="amount">---</span>
-              <span class="status">Verification pending</span>
-            @else
-              <span class="amount">---</span>
-              <span class="status">
-                @if(!$hasWallet)
-                  Complete verification or create wallet to see balances
-                @else
-                  Complete verification to own a wallet
-                @endif
-              </span>
-            @endif
-          </div>
-          <div class="balance-action">
-            @if($endorsementStatus === 'approved' && $hasWallet)
-              <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
-            @elseif($endorsementStatus === 'approved' && !$hasWallet)
-              <button class="action-btn" disabled>Wallet Pending</button>
-            @elseif($endorsementStatus === 'pending')
-              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
-            @else
-              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
-            @endif
-          </div>
-        </div>
-      </div>
+<!-- Balance Cards -->
+<div class="row g-4 mb-4">
 
-      <!-- USDC Balance -->
-      <div class="col-lg-6 col-md-6">
+    <!-- USD Balance -->
+    <div class="col-lg-6 col-md-6">
         <div class="balance-card">
-          <div class="balance-header">
-            <h3>USDC Balance</h3>
-          </div>
-          <div class="balance-amount">
-            @if($endorsementStatus === 'approved' && $hasWallet)
-              <span class="amount">${{ number_format(optional($usdcWallet)->balance ?? 0, 2) }}</span>
-              <span class="status">Available</span>
-            @elseif($endorsementStatus === 'approved' && !$hasWallet)
-              <span class="amount">---</span>
-              <span class="status">KYC approved, wallet creation pending</span>
-            @elseif($endorsementStatus === 'pending')
-              <span class="amount">---</span>
-              <span class="status">Verification pending</span>
-            @else
-              <span class="amount">---</span>
-              <span class="status">
-                @if(!$hasWallet)
-                  Complete verification or create wallet to see balances
+            <div class="balance-header">
+                <h3>USD Balance</h3>
+            </div>
+            <div class="balance-amount">
+                @if($endorsementStatus === 'approved' && $usdWallet)
+                    <span class="amount">${{ number_format($usdWallet->balance ?? 0, 2) }}</span>
+                    <span class="status">Available</span>
+                @elseif($endorsementStatus === 'approved' && !$usdWallet)
+                    <span class="amount">---</span>
+                    <span class="status">KYC approved, virtual account pending</span>
+                @elseif($endorsementStatus === 'pending')
+                    <span class="amount">---</span>
+                    <span class="status">Verification pending</span>
                 @else
-                  Complete verification to own a wallet
+                    <span class="amount">---</span>
+                    <span class="status">
+                        Complete verification or create virtual account to see balance
+                    </span>
                 @endif
-              </span>
-            @endif
-          </div>
-          <div class="balance-action">
-            @if($endorsementStatus === 'approved' && $hasWallet)
-              <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
-            @elseif($endorsementStatus === 'approved' && !$hasWallet)
-              <button class="action-btn" disabled>Wallet Pending</button>
-            @elseif($endorsementStatus === 'pending')
-              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
-            @else
-              <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
-            @endif
-          </div>
+            </div>
+            <div class="balance-action">
+                @if($endorsementStatus === 'approved' && $usdWallet)
+                    <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
+                @elseif($endorsementStatus === 'approved' && !$usdWallet)
+                    <button class="action-btn" disabled>Pending</button>
+                @else
+                    <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
+                @endif
+            </div>
         </div>
-      </div>
-
-      <!-- NGN Balance -->
-      <!-- <div class="col-lg-4 col-md-6">
-        <div class="balance-card">
-          <div class="balance-header">
-            <h3>NGN Balance</h3>
-          </div>
-          <div class="balance-amount">
-            <span class="amount ngn-amount">₦2,305,000.00</span>
-            <span class="status">Available</span>
-          </div>
-          <div class="balance-action">
-            <button class="action-btn">Withdraw</button>
-          </div>
-        </div>
-      </div> -->
     </div>
+
+    <!-- USDC Balance -->
+    <div class="col-lg-6 col-md-6">
+        <div class="balance-card">
+            <div class="balance-header">
+                <h3>USDC Balance</h3>
+            </div>
+            <div class="balance-amount">
+                @if($endorsementStatus === 'approved' && $usdcWallet)
+                    <span class="amount">${{ number_format($usdcWallet->balance ?? 0, 2) }}</span>
+                    <span class="status">Available</span>
+                @elseif($endorsementStatus === 'approved' && !$usdcWallet)
+                    <span class="amount">---</span>
+                    <span class="status">Wallet not created</span>
+                @elseif($endorsementStatus === 'pending')
+                    <span class="amount">---</span>
+                    <span class="status">Verification pending</span>
+                @else
+                    <span class="amount">---</span>
+                    <span class="status">
+                        Complete verification to create wallet
+                    </span>
+                @endif
+            </div>
+            <div class="balance-action">
+                @if($endorsementStatus === 'approved' && $usdcWallet)
+                    <a href="{{ route('transfer') }}" class="action-btn">Transfer/Withdraw</a>
+                @elseif($endorsementStatus === 'approved' && !$usdcWallet)
+                    <button class="action-btn" disabled>Pending</button>
+                @else
+                    <a href="{{ route('kyc.redirect') }}" class="action-btn" target="_blank">Verify Now</a>
+                @endif
+            </div>
+        </div>
+    </div>
+
+</div>
+
 
     <!-- KYC Verification Status Card -->
     <div class="row g-4 mb-4">
@@ -128,21 +103,27 @@
               <h3>KYC/KYB Verification Status</h3>
               <p>Complete your identity verification to access all PAYNEX features</p>
             </div>
-            <div class="kyc-action">
-              <a href="{{ route('kyc.redirect') }}" class="kyc-btn" target="_blank">
-                  <i class="fa-solid fa-shield-check"></i>
-                  @if($endorsementStatus === 'approved') <!-- Update here -->
-                      View Status
-                  @elseif($endorsementStatus === 'pending') <!-- Update here -->
-                      Verification Pending
-                  @else
-                      Complete Verification
-                  @endif
-              </a>
-            </div>
+              <div class="kyc-action">
+                @if($endorsementStatus === 'approved')
+                    <button class="kyc-btn" style="cursor:not-allowed; opacity:0.6;" disabled>
+                        <i class="fa-solid fa-shield-check"></i>
+                        Already Verified
+                    </button>
+                @else
+                    <a href="{{ route('kyc.redirect') }}" class="kyc-btn" target="_blank">
+                        <i class="fa-solid fa-shield-check"></i>
+                        @if($endorsementStatus === 'pending')
+                            Verification Pending
+                        @else
+                            Complete Verification
+                        @endif
+                    </a>
+                @endif
+              </div>
+
           </div>
           <div class="kyc-status">
-            @if($endorsementStatus === 'approved') <!-- Update here -->
+            @if($endorsementStatus === 'approved')
               <div class="status-info">
                 <div class="status-badge success">
                   <i class="fa-solid fa-check-circle"></i>
@@ -152,7 +133,7 @@
                   <p>Your identity verification has been completed via Bridge.</p>
                 </div>
               </div>
-            @elseif($endorsementStatus === 'pending') <!-- Update here -->
+            @elseif($endorsementStatus === 'pending')
               <div class="status-info">
                 <div class="status-badge warning">
                   <i class="fa-solid fa-exclamation-triangle"></i>
